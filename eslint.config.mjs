@@ -10,7 +10,6 @@ export default tseslint.config(
   {
     files: ['**/*.ts'],
     languageOptions: {
-      ecmaVersion: 2020,
       sourceType: 'module',
       parserOptions: {
         project: './tsconfig.eslint.json',
