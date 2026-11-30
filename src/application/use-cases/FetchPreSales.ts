@@ -106,7 +106,6 @@ export class FetchPreSales {
   private async fetchWithRetry(url: string, headers: Record<string, string>): Promise<HttpResponse> {
     let attempt = 0;
 
-    // eslint-disable-next-line no-constant-condition
     while (true) {
       let response: HttpResponse;
       try {
