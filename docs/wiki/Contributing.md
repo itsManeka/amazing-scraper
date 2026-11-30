@@ -37,6 +37,6 @@ Minimum coverage: **80%** (lines, functions, branches).
 
 ### CI/CD
 
-- CI runs on every PR (lint, test, build, security audit)
+- CI runs on every PR (lint, test, build, typecheck, security audit)
 - Releases are automated via semantic-release on merge to `main`
 - Do **not** manually edit `version` in `package.json`

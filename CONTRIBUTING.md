@@ -4,7 +4,7 @@ Thank you for your interest in contributing! This guide will help you get starte
 
 ## Prerequisites
 
-- Node.js >= 20.0.0
+- Node.js >= 22.0.0
 - npm >= 10
 
 ## Setup
@@ -26,6 +26,7 @@ After `npm install`, [Husky](https://typicode.github.io/husky/) automatically se
 5. Validate locally:
    ```bash
    npm run lint
+   npm run typecheck
    npm test
    npm run build
    ```
@@ -108,7 +109,7 @@ npm run test:watch    # watch mode
 
 ## CI/CD
 
-- **CI** runs automatically on every PR: lint, tests (Node 20 + 22), build, security audit
+- **CI** runs automatically on every PR: lint, tests (Node 22 + 24), build, typecheck, security audit
 - **Releases** are fully automated via [semantic-release](https://semantic-release.gitbook.io/) on merge to `main`
 - Do **not** manually edit `version` in `package.json` — it is managed by semantic-release
 

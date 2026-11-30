@@ -30,12 +30,13 @@ Logs pela porta `Logger`, nunca `console.*` fora do adapter de console.
 
 ## Comandos
 
+Node 22+ (`.nvmrc`). Lint com ESLint 9 em flat config (`eslint.config.mjs`).
+
 ```bash
 npm test               # Jest
 npm run test:coverage  # com limiar de 80%
 npm run lint
+npm run typecheck      # tsc --noEmit em src/ e tests/
 npm run build          # tsc (limpa dist antes)
 npm run example-product  # exemplos em examples/ via tsx (rede real)
 ```
-
-Nao ha script `typecheck`: o `build` e o que roda o `tsc`.

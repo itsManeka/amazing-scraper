@@ -13,6 +13,8 @@ Given a product ASIN, it discovers the active coupon, extracts the CSRF token, p
 
 ## Installation
 
+Requires Node.js 22 or later.
+
 ```bash
 npm install amazing-scraper
 ```
