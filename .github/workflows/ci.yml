@@ -49,6 +49,9 @@ jobs:
       - name: Run tests with coverage
         run: npm run test:ci
 
+      - name: Run scripts tests
+        run: npm run test:scripts
+
       - name: Upload coverage reports to Codecov
         if: matrix.node-version == '22.x'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
