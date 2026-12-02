@@ -23,9 +23,12 @@ Logs pela porta `Logger`, nunca `console.*` fora do adapter de console.
 
 ## Release
 
-- semantic-release em push na `main`: versao, CHANGELOG e tag saem dos conventional commits (commitlint + husky).
-- Publicacao no npm por Trusted Publishing (OIDC), sem token.
-- Nao edite `version` nem `CHANGELOG.md` a mao.
+- Versionamento manual: o PR que publica traz o bump de `version` no `package.json` e a entrada nova no
+  `CHANGELOG.md` (`## [x.y.z] - AAAA-MM-DD`, Keep a Changelog, acima das entradas antigas). Merge na `main` publica.
+- Publicacao no npm por Trusted Publishing (OIDC), sem token. O workflow `release.yml` e idempotente: versao ou tag
+  ja existentes = no-op.
+- Commits seguem conventional commits (commitlint + husky); o tipo do commit nao define a versao.
+- Bump major (quebra de API) e decisao manual, registrada no PR e no `CHANGELOG.md`.
 - O pacote publica so `dist/`, README e LICENSE.
 
 ## Comandos

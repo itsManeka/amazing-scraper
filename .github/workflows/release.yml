@@ -6,14 +6,11 @@ on:
 
 permissions:
   contents: write
-  issues: write
-  pull-requests: write
   id-token: write # npm Trusted Publishing (OIDC): publica sem NPM_TOKEN
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    if: "!startsWith(github.event.head_commit.message, 'chore(release):')"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -24,18 +21,88 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: 22.x
+          registry-url: 'https://registry.npmjs.org'
           cache: 'npm'
 
       - name: Upgrade npm (Trusted Publishing exige npm >= 11.5.1)
         run: npm install -g npm@^11.5.1
 
+      - name: Read package version
+        id: pkg
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Package: $NAME@$VERSION"
+
+      - name: Check version on npm
+        id: npm_check
+        env:
+          PKG_NAME: ${{ steps.pkg.outputs.name }}
+          PKG_VERSION: ${{ steps.pkg.outputs.version }}
+        run: |
+          if npm view "$PKG_NAME@$PKG_VERSION" version >/dev/null 2>&1; then
+            echo "Version $PKG_VERSION already on npm, nothing to publish"
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Version $PKG_VERSION not found on npm"
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Extract release notes from CHANGELOG
+        if: steps.npm_check.outputs.should_publish == 'true'
+        env:
+          PKG_VERSION: ${{ steps.pkg.outputs.version }}
+        run: |
+          # Bloco do heading da versao (`# [x.y.z]` ou `## [x.y.z]`) ate o proximo heading `#`/`##`
+          awk -v ver="$PKG_VERSION" '
+            match($0, /^#+ /) && RLENGTH <= 3 {
+              if (found) exit
+              if (index($0, "[" ver "]") > 0) { found = 1 }
+            }
+            found { print }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md" || {
+            echo "::error::CHANGELOG.md has no section for version $PKG_VERSION"
+            exit 1
+          }
+          echo "Release notes:"
+          cat "$RUNNER_TEMP/release-notes.md"
+
       - name: Install dependencies
+        if: steps.npm_check.outputs.should_publish == 'true'
         run: npm ci
 
       - name: Build
+        if: steps.npm_check.outputs.should_publish == 'true'
         run: npm run build
 
-      - name: Run semantic-release
-        run: npx semantic-release
+      - name: Create and push tag
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.pkg.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists, skipping tag creation"
+          else
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          fi
+
+      - name: Publish to npm
+        if: steps.npm_check.outputs.should_publish == 'true'
+        run: npm publish --provenance --access public
+
+      - name: Create GitHub Release
+        if: steps.npm_check.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.pkg.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release $TAG already exists, skipping"
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi

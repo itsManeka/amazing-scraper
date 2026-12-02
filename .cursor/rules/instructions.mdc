@@ -147,7 +147,7 @@ git commit -m "feat!: renomeia extractCouponProducts para extractCoupon"
    ```
 9. **Commit** usando Conventional Commits (commitlint valida automaticamente via hook)
 10. **Pull Request** — o CI (`ci.yml`) valida lint, testes e build automaticamente
-11. **Merge na main** — o [semantic-release](https://semantic-release.gitbook.io/) determina e publica a versão automaticamente
+11. **Merge na main** — o PR de release traz o bump de `version` no `package.json` e a entrada nova no `CHANGELOG.md` (mesmo PR); o merge na `main` publica via Trusted Publishing (OIDC). Se a versão já estiver publicada, o workflow não faz nada
 
 ### Corrigindo Bug
 1. **Reproduzir:** Criar teste que falha
@@ -161,7 +161,7 @@ git commit -m "feat!: renomeia extractCouponProducts para extractCoupon"
 1. ✅ **Use logger em vez de `console.log`**
 2. ✅ **Nunca commite `.env` com credenciais reais**
 3. ✅ **Use Conventional Commits** em todas as mensagens de commit
-4. ✅ **Não altere manualmente `version`** no `package.json` (gerenciado pelo semantic-release)
+4. ✅ **Altere `version` no `package.json` à mão, no mesmo PR da entrada do `CHANGELOG.md`** (versionamento manual)
 5. ✅ **Use TypeScript strict mode** (configurado em `tsconfig.json`)
 6. ✅ **80%+ cobertura de testes** antes de PR
 7. ✅ **Documentar funções públicas** com JSDoc
@@ -185,7 +185,6 @@ git commit -m "feat!: renomeia extractCouponProducts para extractCoupon"
 - [ESLint](https://eslint.org/) - Linting
 - [commitlint](https://commitlint.js.org/) - Validação de mensagens de commit
 - [Husky](https://typicode.github.io/husky/) - Git hooks
-- [semantic-release](https://semantic-release.gitbook.io/) - Versionamento e publicação automática
 - [TypeDoc](https://typedoc.org/) - Documentação da API
 
 ---
