@@ -73,10 +73,12 @@ jobs:
           }
           echo "Release notes:"
           cat "$RUNNER_TEMP/release-notes.md"
+          # Delimitador aleatorio: uma linha do CHANGELOG nao consegue fechar o valor e injetar outras saidas
+          DELIM="RELEASE_NOTES_$(openssl rand -hex 16)"
           {
-            echo "notes<<RELEASE_NOTES_EOF"
+            echo "notes<<$DELIM"
             cat "$RUNNER_TEMP/release-notes.md"
-            echo "RELEASE_NOTES_EOF"
+            echo "$DELIM"
           } >> "$GITHUB_OUTPUT"
 
   publish:

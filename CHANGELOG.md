@@ -2,12 +2,12 @@
 
 ### Changed
 
-- **Breaking:** `engines.node` passa a ser `>=22.0.0` (antes `>=20.0.0`). Atualize o Node do ambiente de execucao para 22 ou superior antes de atualizar a biblioteca.
-- Ferramentas de desenvolvimento migradas para ESLint 9 (configuracao flat) e `@types/node` 22. Mudanca apenas para quem contribui com o projeto; a API publica nao muda.
+- **Breaking:** `engines.node` is now `>=22.0.0` (it was `>=20.0.0`). Upgrade the runtime to Node 22 or later before updating the library.
+- Development tooling moved to ESLint 9 (flat config) and `@types/node` 22. This only affects contributors; the public API is unchanged.
 
 ### Security
 
-- Dependencias atualizadas; `npm audit` sem vulnerabilidades de severidade high ou critical.
+- Dependencies updated; `npm audit` reports no high or critical vulnerabilities.
 
 # [1.18.0](https://github.com/itsmaneka/amazing-scraper/compare/v1.17.0...v1.18.0) (2026-04-24)
 

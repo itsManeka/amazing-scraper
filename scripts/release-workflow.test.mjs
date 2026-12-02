@@ -97,3 +97,11 @@ test('C2421 publish job pins npm 11.21.3, installs with --ignore-scripts, publis
   assert.doesNotMatch(text, /NPM_TOKEN/);
   assert.doesNotMatch(text, /NODE_AUTH_TOKEN/);
 });
+
+test('release notes reach GITHUB_OUTPUT with a random delimiter, never a fixed one', () => {
+  const notes = parseSteps(parseJobs(readWorkflow()).check)['Extract release notes from CHANGELOG'];
+  assert.ok(notes, 'passo Extract release notes from CHANGELOG ausente no job check');
+  assert.match(notes, /DELIM="[A-Z_]*\$\(openssl rand -hex 16\)"/, 'delimitador aleatorio ausente');
+  assert.match(notes, /echo "notes<<\$DELIM"/);
+  assert.doesNotMatch(notes, /notes<<[A-Z_]+"/, 'delimitador fixo no GITHUB_OUTPUT');
+});
