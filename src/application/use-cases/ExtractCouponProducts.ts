@@ -132,7 +132,6 @@ export class ExtractCouponProducts {
   private async getWithRetry(url: string, headers: Record<string, string>): Promise<HttpResponse> {
     let attempt = 0;
 
-    // eslint-disable-next-line no-constant-condition
     while (true) {
       await this.randomDelay();
 

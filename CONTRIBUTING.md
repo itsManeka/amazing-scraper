@@ -4,7 +4,7 @@ Thank you for your interest in contributing! This guide will help you get starte
 
 ## Prerequisites
 
-- Node.js >= 20.0.0
+- Node.js >= 22.0.0
 - npm >= 10
 
 ## Setup
@@ -26,6 +26,7 @@ After `npm install`, [Husky](https://typicode.github.io/husky/) automatically se
 5. Validate locally:
    ```bash
    npm run lint
+   npm run typecheck
    npm test
    npm run build
    ```
@@ -80,7 +81,7 @@ For breaking changes, add `BREAKING CHANGE:` in the commit footer or use `!` aft
 git commit -m "feat!: rename extractCouponProducts to extractCoupon"
 ```
 
-This triggers a **major** version bump via semantic-release.
+The commit type does not set the version: a **major** bump is a manual decision made in the release PR (see [Releases](#cicd)).
 
 ## Code Style
 
@@ -108,9 +109,13 @@ npm run test:watch    # watch mode
 
 ## CI/CD
 
-- **CI** runs automatically on every PR: lint, tests (Node 20 + 22), build, security audit
-- **Releases** are fully automated via [semantic-release](https://semantic-release.gitbook.io/) on merge to `main`
-- Do **not** manually edit `version` in `package.json` — it is managed by semantic-release
+- **CI** runs automatically on every PR: lint, tests (Node 22 + 24), build, typecheck, security audit
+- **Releases** are manual and happen on merge to `main`. The release PR must bump `version` in `package.json` and add a
+  new entry to `CHANGELOG.md` (`## [x.y.z] - YYYY-MM-DD`, [Keep a Changelog](https://keepachangelog.com/) format, placed
+  above the older entries), both in the same PR
+- The release workflow publishes to npm via Trusted Publishing (OIDC), with no token. It is idempotent: if the version or
+  tag already exists, it does nothing
+- Bump the major version by hand when the change breaks the API, and say so in the PR and in the `CHANGELOG.md` entry
 
 ## Architecture
 

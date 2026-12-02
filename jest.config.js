@@ -5,7 +5,7 @@ module.exports = {
   roots: ['<rootDir>/tests'],
   testMatch: ['**/*.test.ts'],
   transformIgnorePatterns: [
-    'node_modules/(?!(axios-cookiejar-support|http-cookie-agent)/)',
+    'node_modules/(?!(axios-cookiejar-support|http-cookie-agent|agent-base)/)',
   ],
   transform: {
     '^.+\\.tsx?$': 'ts-jest',

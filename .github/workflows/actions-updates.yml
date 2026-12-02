@@ -1,0 +1,48 @@
+name: Actions Updates
+
+# Verificacao semanal de GitHub Actions desatualizadas: abre/atualiza uma issue por action (label
+# `dependencias`). Nao abre PR: o bump vira issue, entregue numa epic escolhida pelo dono ou via `hotfix/*`.
+# Roda agendado e sob demanda, nunca no gate de PR: um release externo nao pode quebrar PR alheio.
+# `issues: write` so no job; o nivel do workflow fica em `contents: read`.
+
+on:
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'So imprime o que abriria/atualizaria, sem escrever issue'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  actions-updates:
+    name: Check GitHub Actions updates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Check action updates
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/check-action-updates.mjs --dry-run
+          else
+            node scripts/check-action-updates.mjs
+          fi

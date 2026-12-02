@@ -130,7 +130,7 @@ describe('FetchProduct — session degrade scenarios (T7)', () => {
         try {
           await scraper.fetchProduct(asin);
           results.push({ asin, success: true });
-        } catch (err) {
+        } catch {
           results.push({ asin, success: false });
         }
       }
