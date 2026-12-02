@@ -1,3 +1,14 @@
+## [2.0.0] - 2026-12-02
+
+### Changed
+
+- **Breaking:** `engines.node` passa a ser `>=22.0.0` (antes `>=20.0.0`). Atualize o Node do ambiente de execucao para 22 ou superior antes de atualizar a biblioteca.
+- Ferramentas de desenvolvimento migradas para ESLint 9 (configuracao flat) e `@types/node` 22. Mudanca apenas para quem contribui com o projeto; a API publica nao muda.
+
+### Security
+
+- Dependencias atualizadas; `npm audit` sem vulnerabilidades de severidade high ou critical.
+
 # [1.18.0](https://github.com/itsmaneka/amazing-scraper/compare/v1.17.0...v1.18.0) (2026-04-24)
 
 
