@@ -5,27 +5,25 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
-  id-token: write # npm Trusted Publishing (OIDC): publica sem NPM_TOKEN
+  contents: read
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_publish: ${{ steps.npm_check.outputs.should_publish }}
+      version: ${{ steps.pkg.outputs.version }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Use Node.js 22.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: 22.x
-          registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'
-
-      - name: Upgrade npm (Trusted Publishing exige npm >= 11.5.1)
-        run: npm install -g npm@^11.5.1
 
       - name: Read package version
         id: pkg
@@ -56,6 +54,7 @@ jobs:
           fi
 
       - name: Extract release notes from CHANGELOG
+        id: notes
         if: steps.npm_check.outputs.should_publish == 'true'
         env:
           PKG_VERSION: ${{ steps.pkg.outputs.version }}
@@ -74,22 +73,52 @@ jobs:
           }
           echo "Release notes:"
           cat "$RUNNER_TEMP/release-notes.md"
+          # Delimitador aleatorio: uma linha do CHANGELOG nao consegue fechar o valor e injetar outras saidas
+          DELIM="RELEASE_NOTES_$(openssl rand -hex 16)"
+          {
+            echo "notes<<$DELIM"
+            cat "$RUNNER_TEMP/release-notes.md"
+            echo "$DELIM"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: check
+    if: needs.check.outputs.should_publish == 'true'
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: write
+      id-token: write # npm Trusted Publishing (OIDC): publica sem token
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 22.x
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'npm'
+
+      - name: Install npm for Trusted Publishing
+        # Versao exata (Trusted Publishing exige npm >= 11.5.1); atualizar a mao, conferindo o changelog do npm
+        run: npm install -g npm@11.21.3
 
       - name: Install dependencies
-        if: steps.npm_check.outputs.should_publish == 'true'
-        run: npm ci
+        # Sem scripts de ciclo de vida (husky, patch-typedoc) num job com id-token: write
+        run: npm ci --ignore-scripts
 
       - name: Build
-        if: steps.npm_check.outputs.should_publish == 'true'
         run: npm run build
 
       - name: Publish to npm
-        if: steps.npm_check.outputs.should_publish == 'true'
         run: npm publish --provenance --access public
 
       - name: Create and push tag
         env:
-          TAG: v${{ steps.pkg.outputs.version }}
+          TAG: v${{ needs.check.outputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -101,11 +130,12 @@ jobs:
           fi
 
       - name: Create GitHub Release
-        if: steps.npm_check.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: v${{ steps.pkg.outputs.version }}
+          TAG: v${{ needs.check.outputs.version }}
+          RELEASE_NOTES: ${{ needs.check.outputs.notes }}
         run: |
+          printf '%s\n' "$RELEASE_NOTES" > "$RUNNER_TEMP/release-notes.md"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "GitHub Release $TAG already exists, skipping"
           else

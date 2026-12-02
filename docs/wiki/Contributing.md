@@ -39,3 +39,20 @@ Minimum coverage: **80%** (lines, functions, branches).
 
 - CI runs on every PR (lint, test, build, typecheck, security audit)
 - Releases are manual: the release PR bumps `version` in `package.json` and adds an entry to `CHANGELOG.md` (same PR); merge to `main` publishes via Trusted Publishing (OIDC)
+
+### For Maintainers
+
+Publishing uses npm Trusted Publishing (OIDC), so no npm token is stored in GitHub. The package's Trusted Publisher on npmjs.com (Settings -> Trusted Publisher -> GitHub Actions) must match the workflow exactly:
+
+- Owner: `itsManeka`
+- Repository: `amazing-scraper`
+- Workflow: `release.yml`
+- Environment: `npm-publish` (GitHub Environment restricted to the `main` branch)
+
+If the publish succeeds but the tag or the GitHub Release step fails, re-running the workflow publishes nothing and creates neither. Create them by hand from the released commit:
+
+```bash
+git tag -a v<version> <commit> -m "Release v<version>"
+git push origin v<version>
+gh release create v<version> --verify-tag --title v<version> --notes "<CHANGELOG entry>"
+```

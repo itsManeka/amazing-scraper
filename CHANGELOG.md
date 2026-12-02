@@ -1,3 +1,14 @@
+## [2.0.0] - 2026-12-02
+
+### Changed
+
+- **Breaking:** `engines.node` is now `>=22.0.0` (it was `>=20.0.0`). Upgrade the runtime to Node 22 or later before updating the library.
+- Development tooling moved to ESLint 9 (flat config) and `@types/node` 22. This only affects contributors; the public API is unchanged.
+
+### Security
+
+- Dependencies updated; `npm audit` reports no high or critical vulnerabilities.
+
 # [1.18.0](https://github.com/itsmaneka/amazing-scraper/compare/v1.17.0...v1.18.0) (2026-04-24)
 
 
