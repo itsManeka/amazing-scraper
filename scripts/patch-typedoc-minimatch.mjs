@@ -5,7 +5,7 @@
  * `npm run docs`. Este script troca o trecho pela forma do TypeStrong/typedoc PR #3169 (issue #3150).
  *
  * Criterio de remocao: quando um release do typedoc incluir #3169/#3150, apague este script, o passo
- * `node scripts/patch-typedoc-minimatch.mjs` do `prepare` e o override `minimatch` do package.json.
+ * `node scripts/patch-typedoc-minimatch.mjs` do `prepare` e o override `overrides.typedoc.minimatch` do package.json.
  *
  * Roda no `prepare` do repo (dev). O consumidor do pacote publicado nao roda `prepare`.
  */
@@ -32,16 +32,18 @@ const PATCHED_LINE = 'return mini.match(childPath.join("/"), true) !== mini.nega
 const MISSING_MESSAGE = (file) =>
   `trecho do typedoc nao encontrado em ${file}: confira se o typedoc ja aceita minimatch 11 ` +
   '(release com TypeStrong/typedoc #3169/#3150); se sim, remova scripts/patch-typedoc-minimatch.mjs, ' +
-  'o passo do prepare e o override minimatch do package.json';
+  'o passo do prepare e o override overrides.typedoc.minimatch do package.json';
 
 /**
  * Funcao pura: devolve o status e o texto resultante para o source dado.
  * Status: 'aplicado' | 'ja-aplicado' | 'trecho-ausente'.
  */
 export function transformTypedocSource(source) {
+  if (ORIGINAL_RE.test(source)) {
+    return { status: 'aplicado', text: source.replace(ORIGINAL_RE, PATCHED_LINE) };
+  }
   if (PATCHED_RE.test(source)) return { status: 'ja-aplicado', text: source };
-  if (!ORIGINAL_RE.test(source)) return { status: 'trecho-ausente', text: source };
-  return { status: 'aplicado', text: source.replace(ORIGINAL_RE, PATCHED_LINE) };
+  return { status: 'trecho-ausente', text: source };
 }
 
 /**
@@ -70,12 +72,25 @@ function isEntrypoint() {
   );
 }
 
-if (isEntrypoint()) {
+/**
+ * CLI: argv[0] opcional = caminho do node-utils.js (default: DEFAULT_TYPEDOC_FILE).
+ * io = { stdout, stderr } com write(). Devolve o exit code (0 ou 1).
+ */
+export function run(argv, io) {
+  const target = argv[0] ?? DEFAULT_TYPEDOC_FILE;
   try {
-    const { status, file } = patchTypedocFile();
-    process.stdout.write(`${MESSAGES[status](file)}\n`);
+    const { status, file } = patchTypedocFile(target);
+    io.stdout.write(`${MESSAGES[status](file)}\n`);
+    return 0;
   } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-    process.exitCode = 1;
+    io.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    return 1;
   }
+}
+
+if (isEntrypoint()) {
+  process.exitCode = run(process.argv.slice(2), {
+    stdout: process.stdout,
+    stderr: process.stderr,
+  });
 }
