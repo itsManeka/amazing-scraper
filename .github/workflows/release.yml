@@ -42,12 +42,17 @@ jobs:
           PKG_NAME: ${{ steps.pkg.outputs.name }}
           PKG_VERSION: ${{ steps.pkg.outputs.version }}
         run: |
-          if npm view "$PKG_NAME@$PKG_VERSION" version >/dev/null 2>&1; then
+          # So E404 significa "versao nao publicada"; rede/5xx do registry aborta sem publicar
+          if OUT=$(npm view "$PKG_NAME@$PKG_VERSION" version 2>&1); then
             echo "Version $PKG_VERSION already on npm, nothing to publish"
             echo "should_publish=false" >> "$GITHUB_OUTPUT"
-          else
+          elif echo "$OUT" | grep -q "E404"; then
             echo "Version $PKG_VERSION not found on npm"
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$OUT"
+            echo "::error::npm view failed for $PKG_NAME@$PKG_VERSION with an error other than E404; not publishing"
+            exit 1
           fi
 
       - name: Extract release notes from CHANGELOG
@@ -78,6 +83,10 @@ jobs:
         if: steps.npm_check.outputs.should_publish == 'true'
         run: npm run build
 
+      - name: Publish to npm
+        if: steps.npm_check.outputs.should_publish == 'true'
+        run: npm publish --provenance --access public
+
       - name: Create and push tag
         env:
           TAG: v${{ steps.pkg.outputs.version }}
@@ -90,10 +99,6 @@ jobs:
             git tag -a "$TAG" -m "Release $TAG"
             git push origin "$TAG"
           fi
-
-      - name: Publish to npm
-        if: steps.npm_check.outputs.should_publish == 'true'
-        run: npm publish --provenance --access public
 
       - name: Create GitHub Release
         if: steps.npm_check.outputs.should_publish == 'true'
