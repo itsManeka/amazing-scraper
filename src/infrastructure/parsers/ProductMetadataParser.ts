@@ -2,7 +2,7 @@ import * as cheerio from 'cheerio';
 import { normalizeAmazonImageUrl } from './normalizeAmazonImageUrl';
 
 /** Maps raw `productGroupID` values to PA API-style `ProductGroup.DisplayValue` labels. */
-export const PRODUCT_GROUP_LABELS: Record<string, string> = {
+const PRODUCT_GROUP_LABELS: Record<string, string> = {
   book_display_on_website: 'Book',
   ce_display_on_website: 'Consumer Electronics',
   dvd_display_on_website: 'DVD',

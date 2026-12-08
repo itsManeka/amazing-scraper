@@ -75,9 +75,11 @@ describe('IndividualCouponParser', () => {
 
   describe('extractIndividualCouponInfo (html)', () => {
     it('carrega o html, remove script/style e respeita o flag de precedencia PSP', () => {
-      expect(parser.extractIndividualCouponInfo(individualHtml, false)?.couponCode).toBe('VEMNOAPP');
-      expect(parser.extractIndividualCouponInfo(individualHtml, true)).toBeNull();
-      expect(parser.extractIndividualCouponInfo(noCoupon, false)).toBeNull();
+      const info = new CouponInfoParser();
+
+      expect(info.extractIndividualCouponInfo(individualHtml)?.couponCode).toBe('VEMNOAPP');
+      expect(parser.extractIndividualCouponInfoFromDom(loadDom(individualHtml), true)).toBeNull();
+      expect(info.extractIndividualCouponInfo(noCoupon)).toBeNull();
     });
   });
 
@@ -103,21 +105,19 @@ describe('IndividualCouponParser', () => {
 
   describe('construtor', () => {
     // C2440
-    it('CouponInfoParser com so o CouponCodeParser continua instanciavel e o IndividualCouponParser default usa o mesmo code', () => {
+    it('CouponInfoParser com so o CouponCodeParser continua instanciavel e cria o IndividualCouponParser default', () => {
       const code = new CouponCodeParser();
       const info = new CouponInfoParser(code);
 
       expect(info.individual).toBeInstanceOf(IndividualCouponParser);
-      expect(info.individual.code).toBe(code);
+      expect(IndividualCouponParser.length).toBe(0);
       expect(info.code).toBe(code);
-      expect(new CouponInfoParser().individual.code).toBeInstanceOf(CouponCodeParser);
+      expect(new CouponInfoParser().code).toBeInstanceOf(CouponCodeParser);
     });
 
-    it('guarda o CouponCodeParser injetado e o IndividualCouponParser injetado no CouponInfoParser', () => {
-      const code = new CouponCodeParser();
-      const individual = new IndividualCouponParser(code);
+    it('guarda o IndividualCouponParser injetado no CouponInfoParser', () => {
+      const individual = new IndividualCouponParser();
 
-      expect(individual.code).toBe(code);
       expect(new CouponInfoParser(new CouponCodeParser(), individual).individual).toBe(individual);
     });
   });

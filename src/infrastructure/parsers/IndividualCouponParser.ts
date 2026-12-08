@@ -1,6 +1,5 @@
 import * as cheerio from 'cheerio';
 import { IndividualCouponInfo } from '../../domain/entities';
-import { CouponCodeParser } from './CouponCodeParser';
 import { normalizeText } from './normalizeText';
 
 type Container = ReturnType<cheerio.CheerioAPI>;
@@ -14,12 +13,6 @@ type Container = ReturnType<cheerio.CheerioAPI>;
  * (CouponInfoParser), so this parser has no dependency on the list/PSP parsing.
  */
 export class IndividualCouponParser {
-  readonly code: CouponCodeParser;
-
-  constructor(code: CouponCodeParser = new CouponCodeParser()) {
-    this.code = code;
-  }
-
   /**
    * Helper: Extracts individual coupon metadata (discountText, description, termsUrl)
    * from a specific container element (already a Cheerio selection).
@@ -218,19 +211,5 @@ export class IndividualCouponParser {
     });
 
     return result;
-  }
-
-  /**
-   * Extracts an inline "individual" coupon from a product detail page: classic flow
-   * ("Insira o código X" / "cupom: X") or applicable flow ("Aplicar cupom de X%").
-   * `couponInfoAlreadyFound` is the PSP-precedence flag computed by the caller; true returns null.
-   */
-  extractIndividualCouponInfo(html: string, couponInfoAlreadyFound: boolean): IndividualCouponInfo | null {
-    const $ = cheerio.load(html);
-
-    // Strip <script>/<style> from the local DOM before any text() extraction
-    $('script, style').remove();
-
-    return this.extractIndividualCouponInfoFromDom($, couponInfoAlreadyFound);
   }
 }

@@ -22,7 +22,7 @@ export class CouponInfoParser {
 
   constructor(
     code: CouponCodeParser = new CouponCodeParser(),
-    individual: IndividualCouponParser = new IndividualCouponParser(code),
+    individual: IndividualCouponParser = new IndividualCouponParser(),
   ) {
     this.code = code;
     this.individual = individual;
