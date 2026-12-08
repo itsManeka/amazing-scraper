@@ -2,6 +2,7 @@
 
 ### Security
 
+- Forensic degrade capture (`FORENSIC_DEGRADE_CAPTURE_DIR`) sanitizes the ASIN in the dump file names: characters outside `[A-Za-z0-9_-]` become `_`, so an ASIN with `../` or a path separator can no longer write outside the capture directory.
 - `AxiosHttpClient` no longer writes cookie values to the log. The `Session cookies` entry now lists only cookie names (`{ names }`); before, every cookie except three login cookies went out with its value, including `session-id` and `ubid-acbbr`.
 
 ## [2.0.0] - 2026-12-02

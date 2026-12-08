@@ -15,14 +15,18 @@ export class FsForensicDumpWriter implements ForensicDumpWriter {
 
     // DIAGNOSTIC: always log when env is set, to verify env reaches the process
     if (forensicDir) {
-      this.logger.warn('forensic debug', {
-        asin,
-        dirSet: forensicDir,
-        title: page.title,
-        titleLen: page.title.length,
-        price: page.price,
-        willCapture: page.title === '' && page.price === null,
-      });
+      try {
+        this.logger.warn('forensic debug', {
+          asin,
+          dirSet: forensicDir,
+          title: page.title,
+          titleLen: page.title.length,
+          price: page.price,
+          willCapture: page.title === '' && page.price === null,
+        });
+      } catch {
+        // the port never throws: a failing logger must not break the fetch
+      }
     }
 
     // Broadened capture condition: price === null is sufficient (title may have whitespace)
@@ -34,7 +38,9 @@ export class FsForensicDumpWriter implements ForensicDumpWriter {
       fs.mkdirSync(forensicDir, { recursive: true });
 
       const timestamp = new Date().toISOString().replace(/:/g, '-').slice(0, -5);
-      const baseFilename = `degrade-${asin}-${timestamp}`;
+      // Only the file name uses the sanitized asin (path traversal guard); metadata and logs keep the raw one
+      const safeAsin = asin.replace(/[^A-Za-z0-9_-]/g, '_');
+      const baseFilename = `degrade-${safeAsin}-${timestamp}`;
 
       // Save raw HTML
       const htmlPath = path.join(forensicDir, `${baseFilename}.html`);
@@ -50,7 +56,7 @@ export class FsForensicDumpWriter implements ForensicDumpWriter {
         url,
         timestamp: new Date().toISOString(),
         responseLength: html.length,
-        isDegradedResult: isDegraded,
+        isDegradedResult: isDegraded(),
         htmlStartSample: htmlSample,
         htmlMidSample: htmlMid,
         htmlEndSample: htmlEnd,
@@ -61,10 +67,14 @@ export class FsForensicDumpWriter implements ForensicDumpWriter {
 
       this.logger.warn('Forensic degrade capture saved', { asin, htmlPath, jsonPath });
     } catch (err) {
-      this.logger.warn('Forensic capture failed', {
-        asin,
-        error: String(err),
-      });
+      try {
+        this.logger.warn('Forensic capture failed', {
+          asin,
+          error: String(err),
+        });
+      } catch {
+        // the port never throws: a failing logger must not break the fetch
+      }
     }
   }
 }

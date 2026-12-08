@@ -2,14 +2,16 @@ import { ProductPage } from '../../domain/entities';
 
 /**
  * Context handed to a {@link ForensicDumpWriter} when a product page was parsed.
- * `isDegraded` is computed by the caller, so adapters do not depend on the degrade detector.
+ * `isDegraded` is a thunk supplied by the caller, so adapters do not depend on the degrade detector.
+ * The adapter must evaluate it only when it is actually going to capture, because it can be costly
+ * (full HTML parse) and runs on every product fetch otherwise.
  */
 export interface ForensicDumpContext {
   asin: string;
   url: string;
   html: string;
   page: ProductPage;
-  isDegraded: boolean;
+  isDegraded: () => boolean;
 }
 
 /**

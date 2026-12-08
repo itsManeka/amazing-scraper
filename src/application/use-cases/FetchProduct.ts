@@ -16,6 +16,10 @@ import { SessionRecycler } from '../services/SessionRecycler';
  * Does not follow coupon links or paginate — suitable for quick product lookups.
  */
 export class FetchProduct {
+  /**
+   * `degradedPageDetector` omitted = no reactive retry and no degrade detection.
+   * `forensicDumpWriter` omitted = no forensic dump.
+   */
   constructor(
     private readonly httpClient: HttpClient,
     private readonly htmlParser: HtmlParser,
@@ -112,7 +116,11 @@ export class FetchProduct {
           attempt++;
           continue;
         }
-        const error = new ScraperError('blocked', { url, cause: String(err) }, { retryable: true, suggestedCooldownMs: 30_000 });
+        const error = new ScraperError(
+          'blocked',
+          { url, cause: String(err) },
+          { retryable: true, suggestedCooldownMs: 30_000 },
+        );
         await this.notifyBlocked(error);
         throw error;
       }
@@ -162,7 +170,11 @@ export class FetchProduct {
 
   private async notifyBlocked(error: ScraperError): Promise<void> {
     if (this.onBlocked) {
-      try { await this.onBlocked(error); } catch { /* ignore callback errors */ }
+      try {
+        await this.onBlocked(error);
+      } catch {
+        /* ignore callback errors */
+      }
     }
   }
 
@@ -174,7 +186,12 @@ export class FetchProduct {
     if (!this.forensicDumpWriter) {
       return;
     }
-    const isDegraded = this.degradedPageDetector?.isDegraded(html) ?? false;
-    this.forensicDumpWriter.write({ asin, url, html, page, isDegraded });
+    this.forensicDumpWriter.write({
+      asin,
+      url,
+      html,
+      page,
+      isDegraded: () => this.degradedPageDetector?.isDegraded(html) ?? false,
+    });
   }
 }

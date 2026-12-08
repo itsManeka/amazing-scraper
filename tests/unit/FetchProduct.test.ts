@@ -266,8 +266,7 @@ describe('FetchProduct', () => {
   describe('retry via RetryPolicy — 503', () => {
     it('retries on 503 when retryPolicy says to retry, then succeeds', async () => {
       const mocks = createMocks();
-      mocks.retryPolicy.evaluate
-        .mockReturnValueOnce({ shouldRetry: true, delayMs: 2000 });
+      mocks.retryPolicy.evaluate.mockReturnValueOnce({ shouldRetry: true, delayMs: 2000 });
 
       const useCase = createUseCase(mocks);
 
@@ -307,8 +306,7 @@ describe('FetchProduct', () => {
   describe('retry via RetryPolicy — network error', () => {
     it('retries on network error when retryPolicy says to retry', async () => {
       const mocks = createMocks();
-      mocks.retryPolicy.evaluate
-        .mockReturnValueOnce({ shouldRetry: true, delayMs: 2000 });
+      mocks.retryPolicy.evaluate.mockReturnValueOnce({ shouldRetry: true, delayMs: 2000 });
 
       const useCase = createUseCase(mocks);
 
@@ -350,9 +348,7 @@ describe('FetchProduct', () => {
       const mocks = createMocks();
       const useCase = createUseCase(mocks);
 
-      mocks.httpClient.get.mockResolvedValueOnce(
-        ok('<html>Type the characters you see in this image</html>'),
-      );
+      mocks.httpClient.get.mockResolvedValueOnce(ok('<html>Type the characters you see in this image</html>'));
 
       try {
         await useCase.execute('B0TEST');
@@ -371,9 +367,7 @@ describe('FetchProduct', () => {
       const mocks = createMocks();
       const useCase = createUseCase(mocks);
 
-      mocks.httpClient.get.mockResolvedValueOnce(
-        ok('<html><form action="/errors/validateCaptcha"></html>'),
-      );
+      mocks.httpClient.get.mockResolvedValueOnce(ok('<html><form action="/errors/validateCaptcha"></html>'));
 
       await expect(useCase.execute('B0TEST')).rejects.toMatchObject({ code: 'blocked' });
     });
@@ -385,9 +379,7 @@ describe('FetchProduct', () => {
       const onBlocked = jest.fn().mockResolvedValue(undefined);
       const useCase = createUseCase(mocks, onBlocked);
 
-      mocks.httpClient.get.mockResolvedValueOnce(
-        ok('<html>Type the characters you see in this image</html>'),
-      );
+      mocks.httpClient.get.mockResolvedValueOnce(ok('<html>Type the characters you see in this image</html>'));
 
       await expect(useCase.execute('B0TEST')).rejects.toMatchObject({ code: 'blocked' });
       expect(onBlocked).toHaveBeenCalledTimes(1);
@@ -531,7 +523,11 @@ describe('FetchProduct', () => {
       // First request returns degraded HTML
       mocks.httpClient.get.mockResolvedValueOnce(ok(DEGRADED_HTML));
       // Second request (after reset) returns healthy HTML
-      mocks.httpClient.get.mockResolvedValueOnce(ok('<html><head><title>Product</title></head><body><span id="productTitle">Test</span><span class="a-price"><span class="a-offscreen">R$ 99,90</span></span></body></html>'));
+      mocks.httpClient.get.mockResolvedValueOnce(
+        ok(
+          '<html><head><title>Product</title></head><body><span id="productTitle">Test</span><span class="a-price"><span class="a-offscreen">R$ 99,90</span></span></body></html>',
+        ),
+      );
       mocks.htmlParser.extractProductInfo.mockReturnValue(PRODUCT_PAGE);
 
       const result = await useCase.execute('B0TEST');
@@ -542,10 +538,7 @@ describe('FetchProduct', () => {
       // resetSession should be called once (reactive reset)
       expect(resetSessionMock).toHaveBeenCalledTimes(1);
       // Should log degrade detection
-      expect(mocks.logger.warn).toHaveBeenCalledWith(
-        expect.stringMatching(/degrade/i),
-        expect.any(Object),
-      );
+      expect(mocks.logger.warn).toHaveBeenCalledWith(expect.stringMatching(/degrade/i), expect.any(Object));
       // userAgentProvider should be called twice (once per request)
       expect(mocks.userAgentProvider.get).toHaveBeenCalledTimes(2);
     });
@@ -592,7 +585,11 @@ describe('FetchProduct', () => {
       const useCase = createUseCase(mocks, undefined, sessionRecycler);
 
       // Healthy HTML
-      mockHttpClient.get.mockResolvedValueOnce(ok('<html><head><title>Product</title></head><body><span id="productTitle">Test</span><span class="a-price"><span class="a-offscreen">R$ 99,90</span></span></body></html>'));
+      mockHttpClient.get.mockResolvedValueOnce(
+        ok(
+          '<html><head><title>Product</title></head><body><span id="productTitle">Test</span><span class="a-price"><span class="a-offscreen">R$ 99,90</span></span></body></html>',
+        ),
+      );
       mocks.htmlParser.extractProductInfo.mockReturnValue(PRODUCT_PAGE);
 
       const result = await useCase.execute('B0TEST');
@@ -648,7 +645,11 @@ describe('FetchProduct', () => {
       const useCase = createUseCase(mocks, undefined, sessionRecycler);
 
       mocks.httpClient.get.mockResolvedValueOnce(ok(DEGRADED_HTML));
-      mocks.httpClient.get.mockResolvedValueOnce(ok('<html><head><title>Product</title></head><body><span id="productTitle">Test</span><span class="a-price"><span class="a-offscreen">R$ 99,90</span></span></body></html>'));
+      mocks.httpClient.get.mockResolvedValueOnce(
+        ok(
+          '<html><head><title>Product</title></head><body><span id="productTitle">Test</span><span class="a-price"><span class="a-offscreen">R$ 99,90</span></span></body></html>',
+        ),
+      );
       mocks.htmlParser.extractProductInfo.mockReturnValue(PRODUCT_PAGE);
 
       await useCase.execute('B0TEST');
@@ -720,9 +721,7 @@ describe('FetchProduct', () => {
       // First request returns degraded HTML (missing prices)
       mocks.httpClient.get.mockResolvedValueOnce(ok(DEGRADED_HTML));
       // Second request (after reset) returns CAPTCHA
-      mocks.httpClient.get.mockResolvedValueOnce(
-        ok('<html>Type the characters you see in this image</html>'),
-      );
+      mocks.httpClient.get.mockResolvedValueOnce(ok('<html>Type the characters you see in this image</html>'));
 
       await expect(useCase.execute('B0TEST')).rejects.toMatchObject({
         code: 'blocked',
@@ -946,6 +945,38 @@ describe('FetchProduct', () => {
       expect(result.price).toBeNull();
       expect(mocks.httpClient.get).toHaveBeenCalledTimes(1);
       expect(resetSessionMock).not.toHaveBeenCalled();
+      expect(fs.readdirSync(tmpDir)).toHaveLength(0);
+
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it('(f) reactive off: detector isDegraded is never evaluated when env is absent or price is present', async () => {
+      const mocks = createMocks();
+      const detector = new CheerioDegradedPageDetector();
+      const isDegradedSpy = jest.spyOn(detector, 'isDegraded');
+      const useCase = new FetchProduct(
+        mocks.httpClient,
+        mocks.htmlParser,
+        mocks.logger,
+        mocks.userAgentProvider,
+        mocks.retryPolicy,
+        undefined,
+        undefined,
+        false,
+        detector,
+        new FsForensicDumpWriter(mocks.logger),
+      );
+
+      mocks.httpClient.get.mockResolvedValue(ok(DEGRADED_HTML));
+      mocks.htmlParser.extractProductInfo.mockReturnValue({ ...PRODUCT_PAGE, title: '', price: null });
+      await useCase.execute('B0NOENV');
+      expect(isDegradedSpy).toHaveBeenCalledTimes(0);
+
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'forensic-test-'));
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+      mocks.htmlParser.extractProductInfo.mockReturnValue(PRODUCT_PAGE);
+      await useCase.execute('B0PRICE');
+      expect(isDegradedSpy).toHaveBeenCalledTimes(0);
       expect(fs.readdirSync(tmpDir)).toHaveLength(0);
 
       fs.rmSync(tmpDir, { recursive: true, force: true });

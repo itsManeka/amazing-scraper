@@ -40,7 +40,7 @@ function context(overrides: Partial<ForensicDumpContext> = {}): ForensicDumpCont
     url: 'https://www.amazon.com.br/dp/B0DEGRADE',
     html: '<html><body>degraded page</body></html>',
     page: EMPTY_PAGE,
-    isDegraded: true,
+    isDegraded: () => true,
     ...overrides,
   };
 }
@@ -136,7 +136,7 @@ describe('FsForensicDumpWriter', () => {
     process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
     const html = 'x'.repeat(2000);
 
-    new FsForensicDumpWriter(createLogger()).write(context({ html, isDegraded: false }));
+    new FsForensicDumpWriter(createLogger()).write(context({ html, isDegraded: () => false }));
 
     const jsonFile = fs.readdirSync(tmpDir).find((f) => f.endsWith('.json')) as string;
     const metadata = JSON.parse(fs.readFileSync(path.join(tmpDir, jsonFile), 'utf8')) as Record<string, unknown>;
@@ -174,5 +174,128 @@ describe('FsForensicDumpWriter', () => {
       'Forensic capture failed',
       expect.objectContaining({ error: expect.stringContaining('Simulated mkdir error') }),
     );
+  });
+
+  describe('isDegraded thunk is evaluated lazily', () => {
+    it('thunk is not called when env is absent', () => {
+      const isDegraded = jest.fn(() => true);
+
+      new FsForensicDumpWriter(createLogger()).write(context({ isDegraded }));
+
+      expect(isDegraded).not.toHaveBeenCalled();
+    });
+
+    it('thunk is not called when env is set and price is present', () => {
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+      const isDegraded = jest.fn(() => true);
+
+      new FsForensicDumpWriter(createLogger()).write(context({ page: PRODUCT_PAGE, isDegraded }));
+
+      expect(isDegraded).not.toHaveBeenCalled();
+    });
+
+    it('thunk is called exactly once when env is set and price is null', () => {
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+      const isDegraded = jest.fn(() => true);
+
+      new FsForensicDumpWriter(createLogger()).write(context({ isDegraded }));
+
+      expect(isDegraded).toHaveBeenCalledTimes(1);
+    });
+
+    it('thunk throwing does not propagate and logs Forensic capture failed', () => {
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+      const logger = createLogger();
+      const isDegraded = jest.fn((): boolean => {
+        throw new Error('Simulated detector error');
+      });
+
+      expect(() => new FsForensicDumpWriter(logger).write(context({ isDegraded }))).not.toThrow();
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Forensic capture failed',
+        expect.objectContaining({ error: expect.stringContaining('Simulated detector error') }),
+      );
+    });
+  });
+
+  describe('asin path traversal guard', () => {
+    const SAFE_NAME = /^degrade-[A-Za-z0-9_-]+-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.(html|json)$/;
+
+    function listRecursive(dir: string): string[] {
+      return fs
+        .readdirSync(dir, { recursive: true })
+        .map((entry) => path.join(dir, String(entry)))
+        .filter((entry) => fs.statSync(entry).isFile());
+    }
+
+    it.each([
+      ['dot-dot slash', '../../x'],
+      ['dot-dot backslash', '..\\x'],
+      ['absolute path', '/etc/x'],
+      ['embedded dot-dot', 'x/../../y'],
+      ['percent-encoded slash', 'B0ABC%2f..'],
+      ['space', 'B0 ABC'],
+      ['unicode', 'B0Ação'],
+    ])('asin with %s writes only 2 sanitized files directly in forensicDir', (_label, asin) => {
+      const forensicDir = path.join(tmpDir, 'a', 'b');
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = forensicDir;
+
+      new FsForensicDumpWriter(createLogger()).write(context({ asin }));
+
+      const files = listRecursive(tmpDir);
+      expect(files).toHaveLength(2);
+      for (const file of files) {
+        expect(path.dirname(file)).toBe(forensicDir);
+        expect(path.basename(file)).toMatch(SAFE_NAME);
+      }
+    });
+
+    it('keeps the raw asin in the json metadata', () => {
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+
+      new FsForensicDumpWriter(createLogger()).write(context({ asin: 'B0 ABC' }));
+
+      const jsonFile = fs.readdirSync(tmpDir).find((f) => f.endsWith('.json')) as string;
+      const metadata = JSON.parse(fs.readFileSync(path.join(tmpDir, jsonFile), 'utf8')) as Record<string, unknown>;
+      expect(metadata.asin).toBe('B0 ABC');
+    });
+  });
+
+  describe('never throws even when the logger throws', () => {
+    it('logger.warn always throwing, env set and price null: write does not throw', () => {
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+      const logger = createLogger();
+      logger.warn.mockImplementation(() => {
+        throw new Error('Simulated logger error');
+      });
+
+      expect(() => new FsForensicDumpWriter(logger).write(context())).not.toThrow();
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('logger.warn always throwing, capture fails: write does not throw', () => {
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+      const logger = createLogger();
+      logger.warn.mockImplementation(() => {
+        throw new Error('Simulated logger error');
+      });
+      jest.spyOn(fs, 'writeFileSync').mockImplementation(() => {
+        throw new Error('Simulated write error');
+      });
+
+      expect(() => new FsForensicDumpWriter(logger).write(context())).not.toThrow();
+    });
+
+    it('logger.warn always throwing, env set and price present: write does not throw', () => {
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+      const logger = createLogger();
+      logger.warn.mockImplementation(() => {
+        throw new Error('Simulated logger error');
+      });
+
+      expect(() => new FsForensicDumpWriter(logger).write(context({ page: PRODUCT_PAGE }))).not.toThrow();
+      expect(logger.warn).toHaveBeenCalledWith('forensic debug', expect.anything());
+    });
   });
 });
