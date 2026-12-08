@@ -6,7 +6,7 @@ import { RetryPolicy, RetryDecision } from '../../src/application/ports/RetryPol
 import { UserAgentProvider } from '../../src/application/ports/UserAgentProvider';
 import { SessionRecycler } from '../../src/application/services/SessionRecycler';
 import { ScraperError } from '../../src/domain/errors';
-import { PRE_SALES_URL } from '../../src/infrastructure/http/amazonConstants';
+import { PRE_SALES_URL } from '../../src/application/http/amazonConstants';
 
 const TEST_UA = 'Mozilla/5.0 TestBrowser/1.0';
 

@@ -1,7 +1,7 @@
 import { Product, CouponInfo, CouponResult, CouponMetadata } from '../../domain/entities';
 import { ScraperError } from '../../domain/errors';
-import { AMAZON_BASE_URL, CAPTCHA_MARKERS } from '../../infrastructure/http/amazonConstants';
-import { buildGetHeaders, buildPostHeaders } from '../../infrastructure/http/buildHeaders';
+import { AMAZON_BASE_URL, CAPTCHA_MARKERS } from '../http/amazonConstants';
+import { buildGetHeaders, buildPostHeaders } from '../http/buildHeaders';
 import { HttpClient, HttpResponse } from '../ports/HttpClient';
 import { HtmlParser } from '../ports/HtmlParser';
 import { Logger } from '../ports/Logger';
