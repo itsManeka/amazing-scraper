@@ -12,14 +12,17 @@ describe('CouponTermsParser', () => {
   });
 
   describe('formatPtBrDate', () => {
+    // C2426
     it('converte data pt-BR com dia da semana em dd/MM/yyyy exato', () => {
       expect(parser.formatPtBrDate('quinta-feira 31 de dezembro de 2026')).toBe('31/12/2026');
     });
 
+    // C2426
     it('converte mes com acento (marco) e dia de 1 digito com zero a esquerda', () => {
       expect(parser.formatPtBrDate('5 de março de 2026')).toBe('05/03/2026');
     });
 
+    // C2427
     it('devolve null para fragmento sem data e para mes desconhecido', () => {
       expect(parser.formatPtBrDate('sem data aqui')).toBeNull();
       expect(parser.formatPtBrDate('5 de foobar de 2026')).toBeNull();
@@ -37,6 +40,7 @@ describe('CouponTermsParser', () => {
       expect(parser.parseExpirationText('Expira em: domingo 15 de março de 2026')).toBe('15/03/2026');
     });
 
+    // C2427
     it('texto de expiracao ilegivel volta cru, nao data invalida', () => {
       expect(parser.parseExpirationText('texto ilegivel')).toBe('texto ilegivel');
     });
@@ -47,6 +51,7 @@ describe('CouponTermsParser', () => {
       expect(parser.extractIndividualCouponExpiration('Válido até 30 de abril de 2026 às 23:59')).toBe('30/04/2026');
     });
 
+    // C2427
     it('devolve null para vazio, sem data e entrada acima de 10000 caracteres', () => {
       expect(parser.extractIndividualCouponExpiration('')).toBeNull();
       expect(parser.extractIndividualCouponExpiration('sem data')).toBeNull();
@@ -55,12 +60,14 @@ describe('CouponTermsParser', () => {
   });
 
   describe('extractTermsFromRenderTnCScript', () => {
+    // C2428
     it('le os termos do script renderTnC e remove tags HTML', () => {
       const $ = cheerio.load(`<html><body>${renderTnCScript('Regra 1<br>Valido ate 1 de maio de 2026')}</body></html>`);
 
       expect(parser.extractTermsFromRenderTnCScript($)).toBe('Regra 1Valido ate 1 de maio de 2026');
     });
 
+    // C2428
     it('devolve null quando nao ha script renderTnC', () => {
       const $ = cheerio.load('<html><body><script>var a = 1;</script></body></html>');
 
@@ -75,12 +82,14 @@ describe('CouponTermsParser', () => {
   });
 
   describe('extractIndividualCouponTerms', () => {
+    // C2428
     it('usa o texto do script quando o span do DOM esta vazio', () => {
       const html = `<span id="promo_tnc_content_X_a"> </span>${renderTnCScript('Termos do script')}`;
 
       expect(parser.extractIndividualCouponTerms(html)).toBe('Termos do script');
     });
 
+    // C2429
     it('termos do DOM tem precedencia sobre o script quando ambos existem', () => {
       const html = `<span id="promo_tnc_content_X_a">Termos do DOM</span>${renderTnCScript('Termos do script')}`;
 

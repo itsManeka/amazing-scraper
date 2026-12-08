@@ -11,12 +11,14 @@ describe('CouponMetadataParser', () => {
   });
 
   describe('extractCsrfToken', () => {
+    // C2430
     it('devolve o token exato de productInfoListParam quando presente', () => {
       const html = `<script>var productInfoListParam = {"anti-csrftoken-a2z": "TOKEN123"};</script>`;
 
       expect(parser.extractCsrfToken(html)).toBe('TOKEN123');
     });
 
+    // C2430
     it('devolve null quando o token esta ausente', () => {
       expect(parser.extractCsrfToken('<html><body><p>sem token</p></body></html>')).toBeNull();
     });
@@ -29,6 +31,7 @@ describe('CouponMetadataParser', () => {
   });
 
   describe('extractCouponMetadata', () => {
+    // C2431
     it('com titulo, descricao e expiracao preenche os tres campos', () => {
       const html = `
         <div id="promotionTitle"><h1>Promo X</h1></div>
@@ -42,6 +45,7 @@ describe('CouponMetadataParser', () => {
       });
     });
 
+    // C2431
     it('so com titulo deixa descricao e expiracao como null, nao string vazia', () => {
       const html = `<div id="promotionTitle"><h1>Some promo title</h1></div>`;
 
@@ -51,6 +55,7 @@ describe('CouponMetadataParser', () => {
       expect(metadata.expiresAt).toBeNull();
     });
 
+    // C2431
     it('sem nenhum campo devolve null nos tres, nao string vazia', () => {
       const html = '<html><body><div>No coupon metadata</div></body></html>';
 

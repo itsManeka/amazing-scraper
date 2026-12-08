@@ -10,6 +10,7 @@ describe('CouponCodeParser', () => {
   });
 
   describe('extractCouponCode', () => {
+    // C2422
     it('extrai o codigo do texto do container quando nao ha href', () => {
       const html = `
         <div data-csa-c-owner="PromotionsDiscovery" data-csa-c-item-id="amzn1.promotion.P1">
@@ -22,6 +23,7 @@ describe('CouponCodeParser', () => {
       expect(parser.extractCouponCode($, container)).toBe('FJOVKLWWIZXM');
     });
 
+    // C2422
     it('preserva a ordem do documento: o primeiro codigo encontrado vence', () => {
       const html = `
         <html><body>
@@ -34,6 +36,7 @@ describe('CouponCodeParser', () => {
       expect(parser.extractCouponCode($)).toBe('AAAAAA11');
     });
 
+    // C2424
     it('devolve null sem codigo nem href, sem lancar excecao', () => {
       const $ = cheerio.load('<html><body><p>Sem cupom aqui</p></body></html>');
 
@@ -60,6 +63,7 @@ describe('CouponCodeParser', () => {
   });
 
   describe('parseCouponHref', () => {
+    // C2423
     it('devolve promotionId e parametros do redirect, com couponCode null', () => {
       expect(parser.parseCouponHref('/promotion/psp/PROMO123?redirectAsin=B0ABC123&redirectMerchantId=M1')).toEqual({
         promotionId: 'PROMO123',
@@ -80,6 +84,7 @@ describe('CouponCodeParser', () => {
   });
 });
 
+// C2425
 describe('normalizeText', () => {
   it('troca nbsp por espaco e apara as pontas', () => {
     expect(normalizeText('  Insira o codigo  ')).toBe('Insira o codigo');

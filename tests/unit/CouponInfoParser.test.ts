@@ -35,6 +35,7 @@ describe('CouponInfoParser', () => {
   });
 
   describe('extractIndividualCouponInfo', () => {
+    // C2433
     it('devolve o cupom classico VEMNOAPP sem isApplicable, igual a suite individual-coupon', () => {
       const result = parser.extractIndividualCouponInfo(individualHtml);
 
@@ -84,6 +85,7 @@ describe('CouponInfoParser', () => {
   });
 
   describe('extractAllCoupons e metadata do container (acoplamento lista x individual)', () => {
+    // C2432
     it('cupom individual na lista usa a metadata do container: mesmos campos que a fachada devolvia', () => {
       const facade = new CheerioHtmlParser().extractAllCoupons(individualHtml);
 
@@ -97,6 +99,7 @@ describe('CouponInfoParser', () => {
       expect(result[0].description).toEqual(expect.any(String));
     });
 
+    // C2432
     it('cupom aplicavel na lista usa description e termsUrl do helper de metadata do container', () => {
       const result = parser.extractAllCoupons(applicable04Html);
       const applicable = result.find((coupon) => coupon.promotionId === 'A227SUYAFEZIRF');
@@ -171,7 +174,9 @@ describe('CouponInfoParser', () => {
       expect(parser.extractCouponInfo(applicable04RealHtml)).toBeNull();
     });
 
-    it('paridade com a fachada em todas as fixtures de cupom para as tres APIs publicas', () => {
+    // C2436
+    // Prova so a delegacao da fachada; a igualdade ao comportamento antigo e das 10 suites CheerioHtmlParser*.
+    it('fachada delega ao CouponInfoParser: mesmo resultado nas fixtures de cupom para as tres APIs publicas', () => {
       const facade = new CheerioHtmlParser();
       const htmls = [
         individualHtml,
@@ -193,6 +198,7 @@ describe('CouponInfoParser', () => {
   });
 
   describe('construtor e injecao', () => {
+    // C2434
     it('sem argumento usa o parser default de codigo', () => {
       const defaults = new CouponInfoParser();
 
@@ -200,6 +206,7 @@ describe('CouponInfoParser', () => {
       expect(defaults.extractAllCoupons(individualHtml).length).toBeGreaterThan(0);
     });
 
+    // C2434
     it('usa o CouponCodeParser injetado para o codigo do cupom PSP', () => {
       const fakeCode = new CouponCodeParser();
       const codeSpy = jest.spyOn(fakeCode, 'extractCouponCode').mockReturnValue('FAKECODE1');
@@ -239,12 +246,14 @@ describe('CouponInfoParser', () => {
   describe('HTML sem cupom', () => {
     const noCoupon = '<html><body><div id="productTitle">Sem cupom</div></body></html>';
 
+    // C2435
     it('devolve lista vazia e null sem lancar excecao', () => {
       expect(parser.extractAllCoupons(noCoupon)).toEqual([]);
       expect(parser.extractCouponInfo(noCoupon)).toBeNull();
       expect(parser.extractIndividualCouponInfo(noCoupon)).toBeNull();
     });
 
+    // C2435
     it('string vazia tambem devolve lista vazia e null', () => {
       expect(parser.extractAllCoupons('')).toEqual([]);
       expect(parser.extractCouponInfo('')).toBeNull();
