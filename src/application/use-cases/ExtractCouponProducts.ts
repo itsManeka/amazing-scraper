@@ -1,14 +1,15 @@
 import { Product, CouponInfo, CouponResult, CouponMetadata } from '../../domain/entities';
 import { ScraperError } from '../../domain/errors';
-import { AMAZON_BASE_URL, CAPTCHA_MARKERS } from '../http/amazonConstants';
-import { buildGetHeaders, buildPostHeaders } from '../http/buildHeaders';
+import { AMAZON_BASE_URL } from '../http/amazonConstants';
+import { buildGetHeaders } from '../http/buildHeaders';
 import { HttpClient, HttpResponse } from '../ports/HttpClient';
 import { HtmlParser } from '../ports/HtmlParser';
 import { Logger } from '../ports/Logger';
 import { RetryPolicy } from '../ports/RetryPolicy';
 import { UserAgentProvider } from '../ports/UserAgentProvider';
+import { CouponProductPager } from '../services/CouponProductPager';
 import { SessionRecycler } from '../services/SessionRecycler';
-import type { DelayConfig, PaginationLimits, ProductInfoItem, ProductInfoListResponse } from './CouponProductTypes';
+import type { DelayConfig, PaginationLimits, ProductInfoItem } from './CouponProductTypes';
 
 export type { DelayConfig, PaginationLimits } from './CouponProductTypes';
 
@@ -17,9 +18,7 @@ export type { DelayConfig, PaginationLimits } from './CouponProductTypes';
  * Receives pre-extracted `CouponInfo` and handles CSRF token retrieval and pagination.
  */
 export class ExtractCouponProducts {
-  private readonly delayConfig: DelayConfig;
-  private readonly maxProducts: number;
-  private readonly maxPages: number;
+  private readonly pager: CouponProductPager;
 
   constructor(
     private readonly httpClient: HttpClient,
@@ -32,9 +31,17 @@ export class ExtractCouponProducts {
     paginationLimits?: PaginationLimits,
     private readonly sessionRecycler?: SessionRecycler,
   ) {
-    this.delayConfig = delayConfig ?? { min: 1000, max: 2000 };
-    this.maxProducts = paginationLimits?.maxProducts ?? 1_000;
-    this.maxPages = paginationLimits?.maxPages ?? 500;
+    this.pager = new CouponProductPager({
+      httpClient,
+      userAgentProvider,
+      retryPolicy,
+      logger,
+      delay: (ms: number): Promise<void> => this.delay(ms),
+      onBlocked,
+      sessionRecycler,
+      delayConfig,
+      paginationLimits,
+    });
   }
 
   /**
@@ -50,7 +57,22 @@ export class ExtractCouponProducts {
     const couponPageUrl = this.buildCouponPageUrl(couponInfo);
     const { csrfToken, couponReferer, metadata } = await this.fetchCouponPageData(couponPageUrl, productUrl);
 
-    const products = await this.fetchAllProducts(couponInfo, csrfToken, couponReferer, productUrl);
+    const products = await this.pager.collect<Product>({
+      session: { csrfToken, referer: couponReferer },
+      payloadFields: {
+        promotionId: couponInfo.promotionId,
+        redirectAsin: couponInfo.redirectAsin,
+        redirectMerchantId: couponInfo.redirectMerchantId,
+        promotionMerchantId: couponInfo.promotionMerchantId,
+      },
+      collect: (item): Product => this.mapProduct(item),
+      countKey: 'totalProducts',
+      progressKey: 'totalSoFar',
+      onForbidden: async () => {
+        const refreshed = await this.fetchCouponPageData(this.buildCouponPageUrl(couponInfo), productUrl);
+        return { csrfToken: refreshed.csrfToken, referer: refreshed.couponReferer };
+      },
+    });
 
     this.logger.info('Extraction complete', { totalProducts: products.length });
 
@@ -73,18 +95,18 @@ export class ExtractCouponProducts {
     // Record the request for preventive session recycling
     this.sessionRecycler?.recordRequest();
 
-    await this.assertNoCaptcha(response);
+    await this.pager.assertNoCaptcha(response);
 
     if (response.status === 403 || response.status === 503) {
       const error = new ScraperError('blocked', { url: couponPageUrl, status: response.status });
-      await this.notifyBlocked(error);
+      await this.pager.notifyBlocked(error);
       throw error;
     }
 
     const csrfToken = this.htmlParser.extractCsrfToken(response.data);
     if (!csrfToken) {
       const error = new ScraperError('csrf_not_found', { url: couponPageUrl });
-      await this.notifyBlocked(error);
+      await this.pager.notifyBlocked(error);
       throw error;
     }
 
@@ -98,7 +120,7 @@ export class ExtractCouponProducts {
     let attempt = 0;
 
     while (true) {
-      await this.randomDelay();
+      await this.pager.randomDelay();
 
       let response: HttpResponse;
       try {
@@ -116,7 +138,7 @@ export class ExtractCouponProducts {
           { url, cause: String(err) },
           { retryable: true, suggestedCooldownMs: 30_000 },
         );
-        await this.notifyBlocked(error);
+        await this.pager.notifyBlocked(error);
         throw error;
       }
 
@@ -134,218 +156,12 @@ export class ExtractCouponProducts {
     }
   }
 
-  private async fetchAllProducts(
-    couponInfo: CouponInfo,
-    csrfToken: string,
-    couponReferer: string,
-    productUrl: string,
-  ): Promise<Product[]> {
-    const allProducts: Product[] = [];
-    const seenAsins = new Set<string>();
-    let sortId = '[]';
-    let isFirstPageLoad = true;
-    let sessionRefreshed = false;
-    let pageCount = 0;
-
-    let currentCsrfToken = csrfToken;
-    let currentCouponReferer = couponReferer;
-
-    let hasMorePages = true;
-    while (hasMorePages) {
-      if (pageCount >= this.maxPages) {
-        this.logger.warn('Max pages reached, stopping pagination', {
-          maxPages: this.maxPages,
-          totalProducts: allProducts.length,
-        });
-        break;
-      }
-
-      const payload = this.buildProductListPayload(couponInfo, currentCsrfToken, sortId, isFirstPageLoad);
-      const userAgent = this.userAgentProvider.get();
-      const headers = buildPostHeaders(userAgent, currentCouponReferer);
-
-      await this.randomDelay();
-      let response: HttpResponse;
-      try {
-        response = await this.httpClient.post(
-          `${AMAZON_BASE_URL}/promotion/psp/productInfoList`,
-          payload,
-          { formEncoded: true },
-          headers,
-        );
-      } catch (err) {
-        const decision = this.retryPolicy.evaluate({ attempt: 0, statusCode: 0, errorType: 'network' });
-        if (decision.shouldRetry) {
-          this.logger.warn('Network error on pagination POST, retrying', { delayMs: decision.delayMs });
-          await this.delay(decision.delayMs);
-          continue;
-        }
-        const error = new ScraperError(
-          'blocked',
-          { phase: 'pagination', cause: String(err) },
-          { retryable: true, suggestedCooldownMs: 30_000 },
-        );
-        await this.notifyBlocked(error);
-        throw error;
-      }
-
-      pageCount++;
-
-      // Record the request for preventive session recycling
-      this.sessionRecycler?.recordRequest();
-
-      await this.assertNoCaptcha(response);
-
-      if (response.status === 503) {
-        const decision = this.retryPolicy.evaluate({ attempt: 0, statusCode: 503, errorType: 'http' });
-        if (decision.shouldRetry) {
-          this.logger.warn('503 during pagination, retrying', { delayMs: decision.delayMs });
-          await this.delay(decision.delayMs);
-          continue;
-        }
-        const error = new ScraperError(
-          'blocked',
-          { phase: 'pagination', status: 503 },
-          { retryable: true, suggestedCooldownMs: 30_000 },
-        );
-        await this.notifyBlocked(error);
-        throw error;
-      }
-
-      if (response.status === 403) {
-        this.retryPolicy.evaluate({ attempt: 0, statusCode: 403, errorType: 'session' });
-
-        if (sessionRefreshed) {
-          const error = new ScraperError('session_expired', { phase: 'pagination', status: 403 }, { retryable: false });
-          await this.notifyBlocked(error);
-          throw error;
-        }
-
-        this.logger.warn('403 during pagination, refreshing session');
-        sessionRefreshed = true;
-
-        const couponPageUrl = this.buildCouponPageUrl(couponInfo);
-        const refreshed = await this.fetchCouponPageData(couponPageUrl, productUrl);
-        currentCsrfToken = refreshed.csrfToken;
-        currentCouponReferer = refreshed.couponReferer;
-
-        continue;
-      }
-
-      let parsed: ProductInfoListResponse;
-      try {
-        parsed = JSON.parse(response.data) as ProductInfoListResponse;
-      } catch {
-        const error = new ScraperError('blocked', {
-          phase: 'pagination',
-          reason: 'Invalid JSON response',
-        });
-        await this.notifyBlocked(error);
-        throw error;
-      }
-
-      const items = parsed.viewModels?.PRODUCT_INFO_LIST ?? parsed.PRODUCT_INFO_LIST;
-      if (!items || items.length === 0) {
-        this.logger.info('Pagination complete — empty page received');
-        hasMorePages = false;
-        continue;
-      }
-
-      let newInPage = 0;
-      for (const item of items) {
-        if (!seenAsins.has(item.asin)) {
-          seenAsins.add(item.asin);
-          allProducts.push(this.mapProduct(item));
-          newInPage++;
-        }
-      }
-
-      if (newInPage === 0) {
-        this.logger.warn('All products in page already seen — API cycling detected, stopping', {
-          totalProducts: allProducts.length,
-          pageCount,
-        });
-        break;
-      }
-
-      isFirstPageLoad = false;
-
-      if (allProducts.length >= this.maxProducts) {
-        this.logger.warn('Max products reached, stopping pagination', {
-          maxProducts: this.maxProducts,
-          totalProducts: allProducts.length,
-        });
-        break;
-      }
-
-      const lastItem = items[items.length - 1];
-      const newSortId = lastItem.sortId?.[0] != null ? `[${lastItem.sortId[0]}]` : '[]';
-
-      if (parsed.reachBottom === true) {
-        this.logger.info('Pagination complete — reachBottom flag set', {
-          totalSoFar: allProducts.length,
-        });
-        hasMorePages = false;
-        continue;
-      }
-
-      if (newSortId !== '[]' && newSortId === sortId) {
-        this.logger.warn('sortId loop detected, stopping pagination', { sortId: newSortId });
-        hasMorePages = false;
-        continue;
-      }
-
-      sortId = newSortId;
-
-      this.logger.info('Page fetched', {
-        productsInPage: items.length,
-        newProducts: newInPage,
-        totalSoFar: allProducts.length,
-      });
-    }
-
-    return allProducts;
-  }
-
   private buildCouponPageUrl(couponInfo: CouponInfo): string {
     const params = new URLSearchParams({
       redirectAsin: couponInfo.redirectAsin,
       redirectMerchantId: couponInfo.redirectMerchantId,
     });
     return `${AMAZON_BASE_URL}/promotion/psp/${couponInfo.promotionId}?${params.toString()}`;
-  }
-
-  private buildProductListPayload(
-    couponInfo: CouponInfo,
-    csrfToken: string,
-    sortId: string,
-    isFirstPageLoad: boolean,
-  ): Record<string, unknown> {
-    return {
-      promotionId: couponInfo.promotionId,
-      redirectAsin: couponInfo.redirectAsin,
-      redirectMerchantId: couponInfo.redirectMerchantId,
-      promotionMerchantId: couponInfo.promotionMerchantId,
-      'anti-csrftoken-a2z': csrfToken,
-      sortId,
-      avgCustomerReview: '0',
-      priceTierMin: '',
-      priceTierMax: '',
-      bestSeller: '0',
-      applicabilityIndex: '',
-      productCategory: '',
-      searchKeyword: '',
-      productCategories: '[]',
-      subProductCategory: '',
-      selectedBrands: '[]',
-      isSNSOnly: 'false',
-      isSUSOnly: 'false',
-      isCarouselPilot: 'false',
-      isPrimeShippingEligible: 'true',
-      isPreview: 'false',
-      isFirstPageLoadRequest: isFirstPageLoad ? 'true' : 'false',
-      recordedGroupingIds: '[]',
-    };
   }
 
   private mapProduct(item: ProductInfoItem): Product {
@@ -360,37 +176,6 @@ export class ExtractCouponProducts {
       badge: item.badgeType ?? '',
       url: `${AMAZON_BASE_URL}${item.detailPageLink}`,
     };
-  }
-
-  private async assertNoCaptcha(response: HttpResponse): Promise<void> {
-    if (response.status === 200) {
-      for (const marker of CAPTCHA_MARKERS) {
-        if (response.data.includes(marker)) {
-          const error = new ScraperError(
-            'blocked',
-            { reason: 'CAPTCHA detected' },
-            { retryable: true, suggestedCooldownMs: 120_000 },
-          );
-          await this.notifyBlocked(error);
-          throw error;
-        }
-      }
-    }
-  }
-
-  private async notifyBlocked(error: ScraperError): Promise<void> {
-    if (this.onBlocked) {
-      try {
-        await this.onBlocked(error);
-      } catch {
-        /* ignore callback errors */
-      }
-    }
-  }
-
-  private async randomDelay(): Promise<void> {
-    const ms = Math.floor(Math.random() * (this.delayConfig.max - this.delayConfig.min + 1)) + this.delayConfig.min;
-    await this.delay(ms);
   }
 
   private delay(ms: number): Promise<void> {
