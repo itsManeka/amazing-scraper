@@ -9,48 +9,14 @@ import { RetryPolicy } from '../ports/RetryPolicy';
 import { UserAgentProvider } from '../ports/UserAgentProvider';
 import { SessionRecycler } from '../services/SessionRecycler';
 import { FetchIndividualCouponTerms } from './FetchIndividualCouponTerms';
+import type { DelayConfig, PaginationLimits, ProductInfoListResponse } from './CouponProductTypes';
 
-export interface DelayConfig {
-  min: number;
-  max: number;
-}
-
-export interface PaginationLimits {
-  /** Maximum number of unique products to collect before stopping (default: 1000). */
-  maxProducts?: number;
-  /** Maximum number of pagination requests before stopping (default: 500). */
-  maxPages?: number;
-}
+export type { DelayConfig, PaginationLimits } from './CouponProductTypes';
 
 export interface ApplicableCouponResult {
   promotionId: string;
   asins: string[];
   expiresAt: string | null;
-}
-
-interface ProductInfoItem {
-  asin: string;
-  title: string;
-  priceInfo: {
-    priceToPay: { displayString: string };
-    basicPrice: { displayString: string };
-  };
-  prime: boolean;
-  customerReviewsSummary: {
-    rating: number;
-    count: number;
-  };
-  badgeType: string;
-  detailPageLink: string;
-  sortId: number[];
-}
-
-interface ProductInfoListResponse {
-  viewModels?: {
-    PRODUCT_INFO_LIST?: ProductInfoItem[];
-  };
-  PRODUCT_INFO_LIST?: ProductInfoItem[];
-  reachBottom?: boolean;
 }
 
 const AMAZON_HOSTNAME = 'www.amazon.com.br';
@@ -83,10 +49,7 @@ export class ExtractApplicableCouponProducts {
     this.maxPages = paginationLimits?.maxPages ?? 500;
   }
 
-  async execute(
-    couponInfo: IndividualCouponInfo,
-    sourceAsin: string,
-  ): Promise<ApplicableCouponResult> {
+  async execute(couponInfo: IndividualCouponInfo, sourceAsin: string): Promise<ApplicableCouponResult> {
     this.logger.info('Starting applicable coupon extraction', {
       promotionId: couponInfo.promotionId,
       sourceAsin,
@@ -129,11 +92,7 @@ export class ExtractApplicableCouponProducts {
     }
 
     // Coupon-04 flow: fetch participating products with pagination
-    return this.extractFromParticipatingProductsPage(
-      couponInfo,
-      sourceAsin,
-      expiresAt,
-    );
+    return this.extractFromParticipatingProductsPage(couponInfo, sourceAsin, expiresAt);
   }
 
   private async extractFromParticipatingProductsPage(
@@ -407,16 +366,16 @@ export class ExtractApplicableCouponProducts {
       applicabilityIndex: '',
       productCategory: '',
       searchKeyword: '',
-      'productCategories': '[]',
+      productCategories: '[]',
       subProductCategory: '',
-      'selectedBrands': '[]',
+      selectedBrands: '[]',
       isSNSOnly: 'false',
       isSUSOnly: 'false',
       isCarouselPilot: 'false',
       isPrimeShippingEligible: 'true',
       isPreview: 'false',
       isFirstPageLoadRequest: isFirstPageLoad ? 'true' : 'false',
-      'recordedGroupingIds': '[]',
+      recordedGroupingIds: '[]',
     };
   }
 
@@ -462,14 +421,16 @@ export class ExtractApplicableCouponProducts {
 
   private async notifyBlocked(error: ScraperError): Promise<void> {
     if (this.onBlocked) {
-      try { await this.onBlocked(error); } catch { /* ignore callback errors */ }
+      try {
+        await this.onBlocked(error);
+      } catch {
+        /* ignore callback errors */
+      }
     }
   }
 
   private async randomDelay(): Promise<void> {
-    const ms =
-      Math.floor(Math.random() * (this.delayConfig.max - this.delayConfig.min + 1)) +
-      this.delayConfig.min;
+    const ms = Math.floor(Math.random() * (this.delayConfig.max - this.delayConfig.min + 1)) + this.delayConfig.min;
     await this.delay(ms);
   }
 
