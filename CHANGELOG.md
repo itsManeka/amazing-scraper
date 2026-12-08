@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Security
+
+- `AxiosHttpClient` no longer writes cookie values to the log. The `Session cookies` entry now lists only cookie names (`{ names }`); before, every cookie except three login cookies went out with its value, including `session-id` and `ubid-acbbr`.
+
 ## [2.0.0] - 2026-12-02
 
 ### Changed

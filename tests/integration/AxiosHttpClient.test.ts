@@ -223,33 +223,16 @@ describe('AxiosHttpClient', () => {
       };
     };
 
-    it('GET: logs cookie names and never cookie values', async () => {
-      const srv = await startCookieServer('GET', '/cookies-get', SET_COOKIE);
+    it.each(['GET', 'POST'] as const)('%s: logs cookie names and never cookie values', async (method) => {
+      const path = `/cookies-${method.toLowerCase()}`;
+      const srv = await startCookieServer(method, path, SET_COOKIE);
       try {
         const client = new AxiosHttpClient(logger);
-        await client.get(`${srv.baseUrl}/cookies-get`);
-
-        const payload = allLoggedArgs();
-        for (const value of SECRET_VALUES) {
-          expect(payload).not.toContain(value);
+        if (method === 'GET') {
+          await client.get(`${srv.baseUrl}${path}`);
+        } else {
+          await client.post(`${srv.baseUrl}${path}`, { x: '1' }, { formEncoded: true });
         }
-        for (const name of COOKIE_NAMES) {
-          expect(payload).toContain(name);
-        }
-        expect(payload).toContain('Session cookies');
-        expect(logger.info).toHaveBeenCalledWith('Session cookies', {
-          names: expect.arrayContaining(COOKIE_NAMES),
-        });
-      } finally {
-        await srv.close();
-      }
-    });
-
-    it('POST: logs cookie names and never cookie values', async () => {
-      const srv = await startCookieServer('POST', '/cookies-post', SET_COOKIE);
-      try {
-        const client = new AxiosHttpClient(logger);
-        await client.post(`${srv.baseUrl}/cookies-post`, { x: '1' }, { formEncoded: true });
 
         const payload = allLoggedArgs();
         for (const value of SECRET_VALUES) {
