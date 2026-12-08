@@ -26,7 +26,7 @@ export class ExtractCouponProducts {
     private readonly logger: Logger,
     private readonly userAgentProvider: UserAgentProvider,
     private readonly retryPolicy: RetryPolicy,
-    private readonly onBlocked?: (error: ScraperError) => Promise<void>,
+    onBlocked?: (error: ScraperError) => Promise<void>,
     delayConfig?: DelayConfig,
     paginationLimits?: PaginationLimits,
     private readonly sessionRecycler?: SessionRecycler,
@@ -178,6 +178,7 @@ export class ExtractCouponProducts {
     };
   }
 
+  // Kept as a method so tests can `jest.spyOn(useCase, 'delay')`; the pager reads it on every call (D1).
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }

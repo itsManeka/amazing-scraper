@@ -47,7 +47,10 @@ export interface CollectOptions<T> {
   payloadFields: PagerPayloadFields;
   /** Maps a unique (by asin) item to the accumulated value. Called once per unique asin. */
   collect: (item: ProductInfoItem) => T;
-  /** Key of the running count in limit/cycling logs (`totalProducts` or `totalAsins`). */
+  /**
+   * Key of the running count in limit/cycling logs (`totalProducts` or `totalAsins`).
+   * Inherited from the existing logs of the two use cases (countKey/progressKey differ per use case).
+   */
   countKey: 'totalProducts' | 'totalAsins';
   /** Key of the running count in reachBottom/page logs (`totalSoFar` or `totalAsins`). */
   progressKey: 'totalSoFar' | 'totalAsins';

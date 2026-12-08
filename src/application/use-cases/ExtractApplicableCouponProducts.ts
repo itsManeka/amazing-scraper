@@ -36,9 +36,9 @@ export class ExtractApplicableCouponProducts {
     private readonly htmlParser: HtmlParser,
     private readonly logger: Logger,
     private readonly userAgentProvider: UserAgentProvider,
-    private readonly retryPolicy: RetryPolicy,
+    retryPolicy: RetryPolicy,
     private readonly fetchIndividualCouponTerms: FetchIndividualCouponTerms,
-    private readonly onBlocked?: (error: ScraperError) => Promise<void>,
+    onBlocked?: (error: ScraperError) => Promise<void>,
     delayConfig?: DelayConfig,
     paginationLimits?: PaginationLimits,
     private readonly sessionRecycler?: SessionRecycler,
@@ -171,7 +171,19 @@ export class ExtractApplicableCouponProducts {
     }
 
     // Paginate through products
-    const asins = await this.fetchAllProducts(couponInfo, sourceAsin, csrfToken, resolvedUrl);
+    const asins = await this.pager.collect<string>({
+      session: { csrfToken, referer: resolvedUrl },
+      payloadFields: {
+        promotionId: couponInfo.promotionId,
+        redirectAsin: sourceAsin,
+        redirectMerchantId: '',
+        promotionMerchantId: '',
+      },
+      collect: (item) => item.asin,
+      countKey: 'totalAsins',
+      progressKey: 'totalAsins',
+      errorContext: { promotionId: couponInfo.promotionId },
+    });
 
     // Fallback to sourceAsin if no products found
     const resultAsins = asins.length > 0 ? asins : [sourceAsin];
@@ -186,36 +198,6 @@ export class ExtractApplicableCouponProducts {
       asins: resultAsins,
       expiresAt,
     };
-  }
-
-  private async fetchAllProducts(
-    couponInfo: IndividualCouponInfo,
-    sourceAsin: string,
-    csrfToken: string,
-    couponPageUrl: string,
-  ): Promise<string[]> {
-    return this.pager.collect<string>({
-      session: { csrfToken, referer: couponPageUrl },
-      payloadFields: {
-        promotionId: couponInfo.promotionId,
-        redirectAsin: sourceAsin,
-        redirectMerchantId: '',
-        promotionMerchantId: '',
-      },
-      collect: (item) => item.asin,
-      countKey: 'totalAsins',
-      progressKey: 'totalAsins',
-      errorContext: { promotionId: couponInfo.promotionId },
-      onForbidden: async () => {
-        const error = new ScraperError(
-          'session_expired',
-          { phase: 'pagination', status: 403, promotionId: couponInfo.promotionId },
-          { retryable: false },
-        );
-        await this.pager.notifyBlocked(error);
-        throw error;
-      },
-    });
   }
 
   /**
@@ -242,6 +224,7 @@ export class ExtractApplicableCouponProducts {
     return parsed.toString();
   }
 
+  // Kept as a method so tests can `jest.spyOn(useCase, 'delay')`; the pager reads it on every call (D1).
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
