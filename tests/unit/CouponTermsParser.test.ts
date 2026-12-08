@@ -1,0 +1,95 @@
+import * as cheerio from 'cheerio';
+import { CouponTermsParser } from '../../src/infrastructure/parsers/CouponTermsParser';
+
+const renderTnCScript = (content: string): string =>
+  `<script>tncComponent.renderTnC({"tncSectionContentMap":{"TNC_CONTENT":${JSON.stringify(content)}}});</script>`;
+
+describe('CouponTermsParser', () => {
+  let parser: CouponTermsParser;
+
+  beforeEach(() => {
+    parser = new CouponTermsParser();
+  });
+
+  describe('formatPtBrDate', () => {
+    it('converte data pt-BR com dia da semana em dd/MM/yyyy exato', () => {
+      expect(parser.formatPtBrDate('quinta-feira 31 de dezembro de 2026')).toBe('31/12/2026');
+    });
+
+    it('converte mes com acento (marco) e dia de 1 digito com zero a esquerda', () => {
+      expect(parser.formatPtBrDate('5 de março de 2026')).toBe('05/03/2026');
+    });
+
+    it('devolve null para fragmento sem data e para mes desconhecido', () => {
+      expect(parser.formatPtBrDate('sem data aqui')).toBeNull();
+      expect(parser.formatPtBrDate('5 de foobar de 2026')).toBeNull();
+    });
+  });
+
+  describe('parseExpirationText', () => {
+    it('extrai a data final de "De X ate Y"', () => {
+      expect(parser.parseExpirationText('De terça-feira 3 de março de 2026 até domingo 15 de março de 2026')).toBe(
+        '15/03/2026',
+      );
+    });
+
+    it('extrai a data de "Expira em:"', () => {
+      expect(parser.parseExpirationText('Expira em: domingo 15 de março de 2026')).toBe('15/03/2026');
+    });
+
+    it('texto de expiracao ilegivel volta cru, nao data invalida', () => {
+      expect(parser.parseExpirationText('texto ilegivel')).toBe('texto ilegivel');
+    });
+  });
+
+  describe('extractIndividualCouponExpiration', () => {
+    it('extrai data de "Válido até 30 de abril de 2026 às 23:59"', () => {
+      expect(parser.extractIndividualCouponExpiration('Válido até 30 de abril de 2026 às 23:59')).toBe('30/04/2026');
+    });
+
+    it('devolve null para vazio, sem data e entrada acima de 10000 caracteres', () => {
+      expect(parser.extractIndividualCouponExpiration('')).toBeNull();
+      expect(parser.extractIndividualCouponExpiration('sem data')).toBeNull();
+      expect(parser.extractIndividualCouponExpiration(`ate 1 de maio de 2026 ${'x'.repeat(10_001)}`)).toBeNull();
+    });
+  });
+
+  describe('extractTermsFromRenderTnCScript', () => {
+    it('le os termos do script renderTnC e remove tags HTML', () => {
+      const $ = cheerio.load(`<html><body>${renderTnCScript('Regra 1<br>Valido ate 1 de maio de 2026')}</body></html>`);
+
+      expect(parser.extractTermsFromRenderTnCScript($)).toBe('Regra 1Valido ate 1 de maio de 2026');
+    });
+
+    it('devolve null quando nao ha script renderTnC', () => {
+      const $ = cheerio.load('<html><body><script>var a = 1;</script></body></html>');
+
+      expect(parser.extractTermsFromRenderTnCScript($)).toBeNull();
+    });
+
+    it('ignora JSON malformado e devolve null', () => {
+      const $ = cheerio.load('<script>tncComponent.renderTnC({nao json});</script>');
+
+      expect(parser.extractTermsFromRenderTnCScript($)).toBeNull();
+    });
+  });
+
+  describe('extractIndividualCouponTerms', () => {
+    it('usa o texto do script quando o span do DOM esta vazio', () => {
+      const html = `<span id="promo_tnc_content_X_a"> </span>${renderTnCScript('Termos do script')}`;
+
+      expect(parser.extractIndividualCouponTerms(html)).toBe('Termos do script');
+    });
+
+    it('termos do DOM tem precedencia sobre o script quando ambos existem', () => {
+      const html = `<span id="promo_tnc_content_X_a">Termos do DOM</span>${renderTnCScript('Termos do script')}`;
+
+      expect(parser.extractIndividualCouponTerms(html)).toBe('Termos do DOM');
+    });
+
+    it('devolve null sem span nem script', () => {
+      expect(parser.extractIndividualCouponTerms('<p>nada</p>')).toBeNull();
+      expect(parser.extractIndividualCouponTerms('')).toBeNull();
+    });
+  });
+});
