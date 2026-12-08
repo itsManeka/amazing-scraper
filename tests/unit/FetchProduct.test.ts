@@ -10,6 +10,8 @@ import { UserAgentProvider } from '../../src/application/ports/UserAgentProvider
 import { SessionRecycler } from '../../src/application/services/SessionRecycler';
 import { ProductPage } from '../../src/domain/entities';
 import { ScraperError } from '../../src/domain/errors';
+import { CheerioDegradedPageDetector } from '../../src/infrastructure/parsers/CheerioDegradedPageDetector';
+import { FsForensicDumpWriter } from '../../src/infrastructure/forensic/FsForensicDumpWriter';
 
 const TEST_UA = 'Mozilla/5.0 TestBrowser/1.0';
 
@@ -89,6 +91,9 @@ function createUseCase(
     mocks.retryPolicy,
     onBlocked,
     sessionRecycler,
+    undefined,
+    new CheerioDegradedPageDetector(),
+    new FsForensicDumpWriter(mocks.logger),
   );
   jest.spyOn(useCase as never, 'delay' as never).mockResolvedValue(undefined as never);
   return useCase;
@@ -678,6 +683,8 @@ describe('FetchProduct', () => {
         undefined,
         sessionRecycler,
         false, // reactive = false
+        new CheerioDegradedPageDetector(),
+        new FsForensicDumpWriter(mocks.logger),
       );
       jest.spyOn(useCase as never, 'delay' as never).mockResolvedValue(undefined as never);
 
@@ -748,6 +755,9 @@ describe('FetchProduct', () => {
         mocks.retryPolicy,
         undefined,
         sessionRecycler,
+        undefined,
+        new CheerioDegradedPageDetector(),
+        new FsForensicDumpWriter(mocks.logger),
       );
       jest.spyOn(useCase as never, 'delay' as never).mockResolvedValue(undefined as never);
 
@@ -785,6 +795,9 @@ describe('FetchProduct', () => {
         mocks.retryPolicy,
         undefined,
         sessionRecycler,
+        undefined,
+        new CheerioDegradedPageDetector(),
+        new FsForensicDumpWriter(mocks.logger),
       );
       jest.spyOn(useCase as never, 'delay' as never).mockResolvedValue(undefined as never);
 
@@ -902,6 +915,39 @@ describe('FetchProduct', () => {
       expect(files.length).toBe(0);
 
       // Cleanup
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it('(e) detector and writer omitted → no reactive retry and no dump even with env set and degraded page', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'forensic-test-'));
+      process.env.FORENSIC_DEGRADE_CAPTURE_DIR = tmpDir;
+
+      const mocks = createMocks();
+      const resetSessionMock = jest.fn();
+      Object.defineProperty(mocks.httpClient, 'resetSession', {
+        value: resetSessionMock,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+      const useCase = new FetchProduct(
+        mocks.httpClient,
+        mocks.htmlParser,
+        mocks.logger,
+        mocks.userAgentProvider,
+        mocks.retryPolicy,
+      );
+
+      mocks.httpClient.get.mockResolvedValue(ok(DEGRADED_HTML));
+      mocks.htmlParser.extractProductInfo.mockReturnValue({ ...PRODUCT_PAGE, title: '', price: null });
+
+      const result = await useCase.execute('B0OMIT');
+
+      expect(result.price).toBeNull();
+      expect(mocks.httpClient.get).toHaveBeenCalledTimes(1);
+      expect(resetSessionMock).not.toHaveBeenCalled();
+      expect(fs.readdirSync(tmpDir)).toHaveLength(0);
+
       fs.rmSync(tmpDir, { recursive: true, force: true });
     });
 
