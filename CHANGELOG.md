@@ -1,3 +1,9 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is edited by hand in the PR that bumps the `version` in `package.json`.
+
 ## [Unreleased]
 
 ### Security
@@ -188,9 +194,3 @@
 ### Features
 
 * export ScrapedAmazonProduct entity and price/product conversion utilities ([b4828d5](https://github.com/itsmaneka/amazing-scraper/commit/b4828d55bdce3182a39aa69effb2f8ccb38c62c1))
-
-# Changelog
-
-All notable changes to this project will be documented in this file.
-
-This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is edited by hand in the PR that bumps the `version` in `package.json`.

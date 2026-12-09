@@ -13,8 +13,8 @@ jobs:
     permissions:
       contents: read
     outputs:
-      should_publish: ${{ steps.npm_check.outputs.should_publish }}
-      version: ${{ steps.pkg.outputs.version }}
+      should_publish: ${{ steps.tag_check.outputs.should_publish }}
+      version: ${{ steps.changelog.outputs.version }}
       notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Checkout repository
@@ -25,39 +25,47 @@ jobs:
         with:
           node-version: 22.x
 
-      - name: Read package version
-        id: pkg
-        run: |
-          NAME=$(node -p "require('./package.json').name")
-          VERSION=$(node -p "require('./package.json').version")
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Package: $NAME@$VERSION"
+      - name: Read CHANGELOG version
+        id: changelog
+        run: node scripts/read-changelog-version.mjs CHANGELOG.md >> "$GITHUB_OUTPUT"
 
-      - name: Check version on npm
-        id: npm_check
+      - name: Compare package.json version with CHANGELOG
         env:
-          PKG_NAME: ${{ steps.pkg.outputs.name }}
-          PKG_VERSION: ${{ steps.pkg.outputs.version }}
+          CHANGELOG_VERSION: ${{ steps.changelog.outputs.version }}
         run: |
-          # So E404 significa "versao nao publicada"; rede/5xx do registry aborta sem publicar
-          if OUT=$(npm view "$PKG_NAME@$PKG_VERSION" version 2>&1); then
-            echo "Version $PKG_VERSION already on npm, nothing to publish"
-            echo "should_publish=false" >> "$GITHUB_OUTPUT"
-          elif echo "$OUT" | grep -q "E404"; then
-            echo "Version $PKG_VERSION not found on npm"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$PKG_VERSION" != "$CHANGELOG_VERSION" ]; then
+            echo "::error::package.json version ($PKG_VERSION) differs from CHANGELOG.md version ($CHANGELOG_VERSION); not publishing"
+            exit 1
+          fi
+          echo "package.json and CHANGELOG.md agree on $CHANGELOG_VERSION"
+
+      - name: Decide release by tag
+        id: tag_check
+        env:
+          VERSION: ${{ steps.changelog.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          HEAD_SHA=$(git rev-parse HEAD)
+          # Tag anotada: o commit esta no `^{}`; tag leve: so em `refs/tags/<tag>`
+          TAG_SHA=$(git ls-remote --tags origin "refs/tags/${TAG}^{}" | awk '{print $1}')
+          if [ -z "$TAG_SHA" ]; then
+            TAG_SHA=$(git ls-remote --tags origin "refs/tags/${TAG}" | awk '{print $1}')
+          fi
+          # Conflito (tag em outro sha) sai com exit 1 e derruba o job
+          DECISION=$(node scripts/read-changelog-version.mjs CHANGELOG.md --existing-tag-sha "$TAG_SHA" --head-sha "$HEAD_SHA")
+          echo "$DECISION"
+          if echo "$DECISION" | grep -qx "action=create"; then
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
           else
-            echo "$OUT"
-            echo "::error::npm view failed for $PKG_NAME@$PKG_VERSION with an error other than E404; not publishing"
-            exit 1
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Extract release notes from CHANGELOG
         id: notes
-        if: steps.npm_check.outputs.should_publish == 'true'
+        if: steps.tag_check.outputs.should_publish == 'true'
         env:
-          PKG_VERSION: ${{ steps.pkg.outputs.version }}
+          PKG_VERSION: ${{ steps.changelog.outputs.version }}
         run: |
           # Bloco do heading da versao (`# [x.y.z]` ou `## [x.y.z]`) ate o proximo heading `#`/`##`
           awk -v ver="$PKG_VERSION" '

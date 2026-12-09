@@ -23,10 +23,11 @@ Logs pela porta `Logger`, nunca `console.*` fora do adapter de console.
 
 ## Release
 
-- Versionamento manual: o PR que publica traz o bump de `version` no `package.json` e a entrada nova no
-  `CHANGELOG.md` (`## [x.y.z] - AAAA-MM-DD`, Keep a Changelog, acima das entradas antigas). Merge na `main` publica.
-- Publicacao no npm por Trusted Publishing (OIDC), sem token. O workflow `release.yml` e idempotente: versao ja
-  publicada no npm = no-op; tag ou Release ja existentes sao puladas.
+- Versao vem do `## [x.y.z]` do `CHANGELOG.md` (Keep a Changelog; `## [Unreleased]` no topo e ignorado). O
+  `package.json.version` deve igualar essa versao. Tag `v<versao>` no mesmo commit = skip; em outro commit = falha.
+- Branch de trabalho nasce de `dev`; o release e o PR `dev` -> `main`, que publica ao entrar na `main`.
+- Publicacao no npm por Trusted Publishing (OIDC), sem token, no environment `npm-publish`. A decisao de publicar sai
+  do CHANGELOG e da tag `v<versao>`, nao do npm.
 - Commits seguem conventional commits (commitlint + husky); o tipo do commit nao define a versao.
 - Bump major (quebra de API) e decisao manual, registrada no PR e no `CHANGELOG.md`.
 - O pacote publica so `dist/`, README e LICENSE.

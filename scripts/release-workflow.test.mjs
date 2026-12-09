@@ -98,6 +98,68 @@ test('C2421 publish job pins npm 11.21.3, installs with --ignore-scripts, publis
   assert.doesNotMatch(text, /NODE_AUTH_TOKEN/);
 });
 
+test('C2464 release.yml has no npm view in any step', () => {
+  const text = readWorkflow();
+  assert.doesNotMatch(text, /npm view/);
+  const jobs = parseJobs(text);
+  for (const [name, body] of Object.entries(jobs)) {
+    assert.doesNotMatch(body, /npm view/, `job ${name} nao deve usar npm view`);
+  }
+});
+
+test('C2465 publish keeps environment, id-token and provenance publish; should_publish comes from the script action', () => {
+  const text = readWorkflow();
+  const jobs = parseJobs(text);
+  const publishLines = jobs.publish.split('\n');
+  assert.ok(publishLines.includes('    environment: npm-publish'), 'environment: npm-publish ausente');
+  assert.match(jobs.publish, /^ {6}id-token: write\b/m);
+  assert.ok(
+    publishLines.some((l) => /run: npm publish --provenance --access public\s*$/.test(l)),
+    'npm publish --provenance --access public ausente',
+  );
+  const decide = parseSteps(jobs.check)['Decide release by tag'];
+  assert.ok(decide, 'passo Decide release by tag ausente no job check');
+  assert.match(decide, /id: tag_check/);
+  assert.match(decide, /read-changelog-version\.mjs CHANGELOG\.md --existing-tag-sha "\$TAG_SHA" --head-sha "\$HEAD_SHA"/);
+  assert.match(decide, /grep -qx "action=create"/);
+  assert.match(decide, /should_publish=true/);
+  assert.doesNotMatch(decide, /package\.json/, 'decisao nao pode vir do package.json');
+  assert.match(jobs.check, /should_publish: \$\{\{ steps\.tag_check\.outputs\.should_publish \}\}/);
+  assert.match(jobs.check, /version: \$\{\{ steps\.changelog\.outputs\.version \}\}/);
+});
+
+test('C2466 check job compares package.json version with the CHANGELOG version and fails citing both', () => {
+  const jobs = parseJobs(readWorkflow());
+  const steps = parseSteps(jobs.check);
+  const names = Object.keys(steps);
+  const readIdx = names.indexOf('Read CHANGELOG version');
+  const compareIdx = names.indexOf('Compare package.json version with CHANGELOG');
+  assert.ok(readIdx >= 0, 'passo Read CHANGELOG version ausente');
+  assert.ok(compareIdx > readIdx, 'comparacao deve vir depois da leitura do CHANGELOG');
+  assert.match(steps['Read CHANGELOG version'], /scripts\/read-changelog-version\.mjs CHANGELOG\.md >> "\$GITHUB_OUTPUT"/);
+  const compare = steps['Compare package.json version with CHANGELOG'];
+  assert.match(compare, /require\('\.\/package\.json'\)\.version/);
+  assert.match(compare, /\[ "\$PKG_VERSION" != "\$CHANGELOG_VERSION" \]/);
+  assert.match(compare, /::error::.*\$PKG_VERSION.*\$CHANGELOG_VERSION/);
+  assert.match(compare, /exit 1/);
+});
+
+test('C2467 tag sha comes from ls-remote with peeled ref and lightweight fallback; tag is annotated after publish', () => {
+  const jobs = parseJobs(readWorkflow());
+  const decide = parseSteps(jobs.check)['Decide release by tag'];
+  assert.ok(decide, 'passo Decide release by tag ausente no job check');
+  assert.match(decide, /git ls-remote --tags origin "refs\/tags\/\$\{TAG\}\^\{\}"/);
+  assert.match(decide, /git ls-remote --tags origin "refs\/tags\/\$\{TAG\}"/);
+  assert.ok(
+    decide.indexOf('refs/tags/${TAG}^{}') < decide.indexOf('refs/tags/${TAG}"'),
+    'ref peeled deve ser tentada antes do fallback',
+  );
+  assert.match(decide, /if \[ -z "\$TAG_SHA" \]/);
+  const tagStep = parseSteps(jobs.publish)['Create and push tag'];
+  assert.ok(tagStep, 'passo Create and push tag ausente');
+  assert.match(tagStep, /git tag -a "\$TAG" -m /);
+});
+
 test('release notes reach GITHUB_OUTPUT with a random delimiter, never a fixed one', () => {
   const notes = parseSteps(parseJobs(readWorkflow()).check)['Extract release notes from CHANGELOG'];
   assert.ok(notes, 'passo Extract release notes from CHANGELOG ausente no job check');
