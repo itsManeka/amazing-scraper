@@ -1,10 +1,9 @@
-import fs from 'fs';
-import path from 'path';
 import { ProductPage } from '../../domain/entities';
 import { ScraperError } from '../../domain/errors';
-import { isDegradedProductPage } from '../../infrastructure/parsers/isDegradedProductPage';
-import { AMAZON_BASE_URL, CAPTCHA_MARKERS } from '../../infrastructure/http/amazonConstants';
-import { buildGetHeaders } from '../../infrastructure/http/buildHeaders';
+import { AMAZON_BASE_URL, CAPTCHA_MARKERS } from '../http/amazonConstants';
+import { buildGetHeaders } from '../http/buildHeaders';
+import { DegradedPageDetector } from '../ports/DegradedPageDetector';
+import { ForensicDumpWriter } from '../ports/ForensicDumpWriter';
 import { HttpClient, HttpResponse } from '../ports/HttpClient';
 import { HtmlParser } from '../ports/HtmlParser';
 import { Logger } from '../ports/Logger';
@@ -17,6 +16,10 @@ import { SessionRecycler } from '../services/SessionRecycler';
  * Does not follow coupon links or paginate — suitable for quick product lookups.
  */
 export class FetchProduct {
+  /**
+   * `degradedPageDetector` omitted = no reactive retry and no degrade detection.
+   * `forensicDumpWriter` omitted = no forensic dump.
+   */
   constructor(
     private readonly httpClient: HttpClient,
     private readonly htmlParser: HtmlParser,
@@ -26,6 +29,8 @@ export class FetchProduct {
     private readonly onBlocked?: (error: ScraperError) => Promise<void>,
     private readonly sessionRecycler?: SessionRecycler,
     private readonly reactive: boolean = true,
+    private readonly degradedPageDetector?: DegradedPageDetector,
+    private readonly forensicDumpWriter?: ForensicDumpWriter,
   ) {}
 
   /**
@@ -47,7 +52,7 @@ export class FetchProduct {
 
     // T5: Reactive degrade detection — attempt retry with fresh session if degraded
     let responseFinal = response;
-    if (this.reactive && isDegradedProductPage(response.data)) {
+    if (this.reactive && this.degradedPageDetector?.isDegraded(response.data)) {
       // FINDING 3: Only retry if resetSession is available (not sessionRecycler fallback)
       if (typeof this.httpClient.resetSession === 'function') {
         this.logger.warn('Page appears degraded — retrying with fresh session', { asin, url });
@@ -111,7 +116,11 @@ export class FetchProduct {
           attempt++;
           continue;
         }
-        const error = new ScraperError('blocked', { url, cause: String(err) }, { retryable: true, suggestedCooldownMs: 30_000 });
+        const error = new ScraperError(
+          'blocked',
+          { url, cause: String(err) },
+          { retryable: true, suggestedCooldownMs: 30_000 },
+        );
         await this.notifyBlocked(error);
         throw error;
       }
@@ -161,7 +170,11 @@ export class FetchProduct {
 
   private async notifyBlocked(error: ScraperError): Promise<void> {
     if (this.onBlocked) {
-      try { await this.onBlocked(error); } catch { /* ignore callback errors */ }
+      try {
+        await this.onBlocked(error);
+      } catch {
+        /* ignore callback errors */
+      }
     }
   }
 
@@ -170,60 +183,15 @@ export class FetchProduct {
   }
 
   private captureForensicDegrade(asin: string, url: string, html: string, page: ProductPage): void {
-    const forensicDir = process.env.FORENSIC_DEGRADE_CAPTURE_DIR;
-
-    // DIAGNOSTIC: always log when env is set, to verify env reaches the process
-    if (forensicDir) {
-      this.logger.warn('forensic debug', {
-        asin,
-        dirSet: forensicDir,
-        title: page.title,
-        titleLen: page.title.length,
-        price: page.price,
-        willCapture: page.title === '' && page.price === null,
-      });
-    }
-
-    // Broadened capture condition: price === null is sufficient (title may have whitespace)
-    if (!forensicDir || page.price !== null) {
+    if (!this.forensicDumpWriter) {
       return;
     }
-
-    try {
-      fs.mkdirSync(forensicDir, { recursive: true });
-
-      const timestamp = new Date().toISOString().replace(/:/g, '-').slice(0, -5);
-      const baseFilename = `degrade-${asin}-${timestamp}`;
-
-      // Save raw HTML
-      const htmlPath = path.join(forensicDir, `${baseFilename}.html`);
-      fs.writeFileSync(htmlPath, html, 'utf8');
-
-      // Save metadata JSON
-      const htmlSample = html.slice(0, 500);
-      const htmlMid = html.length > 1000 ? html.slice(html.length / 2 - 250, html.length / 2 + 250) : '';
-      const htmlEnd = html.slice(-500);
-
-      const metadata = {
-        asin,
-        url,
-        timestamp: new Date().toISOString(),
-        responseLength: html.length,
-        isDegradedResult: isDegradedProductPage(html),
-        htmlStartSample: htmlSample,
-        htmlMidSample: htmlMid,
-        htmlEndSample: htmlEnd,
-      };
-
-      const jsonPath = path.join(forensicDir, `${baseFilename}.json`);
-      fs.writeFileSync(jsonPath, JSON.stringify(metadata, null, 2), 'utf8');
-
-      this.logger.warn('Forensic degrade capture saved', { asin, htmlPath, jsonPath });
-    } catch (err) {
-      this.logger.warn('Forensic capture failed', {
-        asin,
-        error: String(err),
-      });
-    }
+    this.forensicDumpWriter.write({
+      asin,
+      url,
+      html,
+      page,
+      isDegraded: () => this.degradedPageDetector?.isDegraded(html) ?? false,
+    });
   }
 }

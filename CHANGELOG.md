@@ -1,3 +1,18 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is edited by hand in the PR that bumps the `version` in `package.json`.
+
+## [Unreleased]
+
+## [2.0.1] - 2026-12-09
+
+### Security
+
+- Forensic degrade capture (`FORENSIC_DEGRADE_CAPTURE_DIR`) sanitizes the ASIN in the dump file names: characters outside `[A-Za-z0-9_-]` become `_`, so an ASIN with `../` or a path separator can no longer write outside the capture directory.
+- `AxiosHttpClient` no longer writes cookie values to the log. The `Session cookies` entry now lists only cookie names (`{ names }`); before, every cookie except three login cookies went out with its value, including `session-id` and `ubid-acbbr`.
+
 ## [2.0.0] - 2026-12-02
 
 ### Changed
@@ -181,9 +196,3 @@
 ### Features
 
 * export ScrapedAmazonProduct entity and price/product conversion utilities ([b4828d5](https://github.com/itsmaneka/amazing-scraper/commit/b4828d55bdce3182a39aa69effb2f8ccb38c62c1))
-
-# Changelog
-
-All notable changes to this project will be documented in this file.
-
-This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is edited by hand in the PR that bumps the `version` in `package.json`.

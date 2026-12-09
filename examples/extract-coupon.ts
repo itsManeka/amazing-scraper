@@ -21,8 +21,27 @@ async function main(): Promise<void> {
   process.stdout.write(`Título: ${page.title || '(não encontrado)'}\n`);
   process.stdout.write(`Preço : ${page.price || '(não encontrado)'}\n`);
 
-  if (!page.hasCoupon || !page.couponInfo) {
+  if (!page.hasCoupon) {
     process.stdout.write(`\nNenhum cupom encontrado para o ASIN ${ASIN}.\n`);
+    return;
+  }
+
+  if (!page.couponInfo) {
+    process.stdout.write(
+      '\nCupom individual (aplicado no checkout), sem página de produtos:\n',
+    );
+    if (page.couponInfos.length > 0) {
+      for (const coupon of page.couponInfos) {
+        process.stdout.write(`  Promotion ID : ${coupon.promotionId}\n`);
+        process.stdout.write(`  Código       : ${coupon.couponCode ?? '(não disponível)'}\n`);
+        process.stdout.write(`  Desconto     : ${coupon.discountText ?? '(não disponível)'}\n`);
+      }
+    } else if (page.individualCouponInfo) {
+      const individual = page.individualCouponInfo;
+      process.stdout.write(`  Promotion ID : ${individual.promotionId}\n`);
+      process.stdout.write(`  Código       : ${individual.couponCode ?? '(não disponível)'}\n`);
+      process.stdout.write(`  Desconto     : ${individual.discountText ?? '(não disponível)'}\n`);
+    }
     return;
   }
 
