@@ -6,6 +6,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-09
+
 ### Security
 
 - Forensic degrade capture (`FORENSIC_DEGRADE_CAPTURE_DIR`) sanitizes the ASIN in the dump file names: characters outside `[A-Za-z0-9_-]` become `_`, so an ASIN with `../` or a path separator can no longer write outside the capture directory.
