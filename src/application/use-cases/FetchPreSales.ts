@@ -1,7 +1,7 @@
 import { FetchPreSalesResult } from '../../domain/entities';
 import { ScraperError } from '../../domain/errors';
-import { CAPTCHA_MARKERS, PRE_SALES_URL } from '../../infrastructure/http/amazonConstants';
-import { buildGetHeaders } from '../../infrastructure/http/buildHeaders';
+import { CAPTCHA_MARKERS, PRE_SALES_URL } from '../http/amazonConstants';
+import { buildGetHeaders } from '../http/buildHeaders';
 import { HttpClient, HttpResponse } from '../ports/HttpClient';
 import { HtmlParser } from '../ports/HtmlParser';
 import { Logger } from '../ports/Logger';

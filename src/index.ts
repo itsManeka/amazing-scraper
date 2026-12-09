@@ -24,6 +24,8 @@ import { RotatingUserAgentProvider } from './infrastructure/http/RotatingUserAge
 import { ExponentialBackoffRetry } from './infrastructure/retry/ExponentialBackoffRetry';
 import { CheerioHtmlParser } from './infrastructure/parsers/CheerioHtmlParser';
 import { ConsoleLogger } from './infrastructure/logger/ConsoleLogger';
+import { CheerioDegradedPageDetector } from './infrastructure/parsers/CheerioDegradedPageDetector';
+import { FsForensicDumpWriter } from './infrastructure/forensic/FsForensicDumpWriter';
 import { Logger } from './application/ports/Logger';
 import { ScraperError } from './domain/errors';
 import { CouponInfo, CouponResult, FetchPreSalesResult, ProductPage, IndividualCouponInfo } from './domain/entities';
@@ -189,6 +191,8 @@ export function createScraper(options?: ScraperOptions): AmazonCouponScraper {
     httpClient, htmlParser, logger, userAgentProvider, retryPolicy, onBlocked,
     sessionRecycler,
     reactive,
+    new CheerioDegradedPageDetector(),
+    new FsForensicDumpWriter(logger),
   );
   const fetchPreSalesUseCase = new FetchPreSales(
     httpClient, htmlParser, logger, userAgentProvider, retryPolicy, onBlocked,

@@ -731,6 +731,23 @@ describe('ExtractApplicableCouponProducts', () => {
 
       expect(onBlocked).toHaveBeenCalled();
     });
+
+    it('does not consult retryPolicy nor log a session refresh on pagination 403', async () => {
+      const mocks = createMocks();
+      const useCase = createUseCase(mocks);
+      const couponInfo = makeCoupon04Info();
+
+      mocks.httpClient.get.mockResolvedValueOnce(ok('<html>coupon page</html>'));
+      mocks.htmlParser.extractCsrfToken.mockReturnValue('CSRF_TOKEN_04');
+      mocks.httpClient.post.mockResolvedValueOnce({ status: 403, data: 'Forbidden' });
+      mocks.fetchIndividualCouponTerms.execute.mockResolvedValue('Valido ate 25 de maio de 2026');
+      mocks.htmlParser.extractIndividualCouponExpiration.mockReturnValue('25/05/2026');
+
+      await expect(useCase.execute(couponInfo, 'B0AXXX')).rejects.toMatchObject({ code: 'session_expired' });
+
+      expect(mocks.retryPolicy.evaluate).not.toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
+      expect(mocks.logger.warn).not.toHaveBeenCalledWith('403 during pagination, refreshing session');
+    });
   });
 
   describe('T6-20: Non-200 response on participating products page', () => {

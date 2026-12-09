@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as cheerio from 'cheerio';
 import { CheerioHtmlParser } from '../../src/infrastructure/parsers/CheerioHtmlParser';
+import { CouponCodeParser } from '../../src/infrastructure/parsers/CouponCodeParser';
 
 describe('CheerioHtmlParser — coupon code extraction regression (F06)', () => {
   let parser: CheerioHtmlParser;
@@ -11,18 +12,9 @@ describe('CheerioHtmlParser — coupon code extraction regression (F06)', () => 
 
   beforeAll(() => {
     const fixturesDir = path.join(__dirname, '..', 'fixtures');
-    coupon01ProductHtml = fs.readFileSync(
-      path.join(fixturesDir, 'coupons/coupon-01-product.html'),
-      'utf-8',
-    );
-    coupon02ProductHtml = fs.readFileSync(
-      path.join(fixturesDir, 'coupons/coupon-02-product.html'),
-      'utf-8',
-    );
-    coupon05ProductHtml = fs.readFileSync(
-      path.join(fixturesDir, 'coupons/coupon-05-product.html'),
-      'utf-8',
-    );
+    coupon01ProductHtml = fs.readFileSync(path.join(fixturesDir, 'coupons/coupon-01-product.html'), 'utf-8');
+    coupon02ProductHtml = fs.readFileSync(path.join(fixturesDir, 'coupons/coupon-02-product.html'), 'utf-8');
+    coupon05ProductHtml = fs.readFileSync(path.join(fixturesDir, 'coupons/coupon-05-product.html'), 'utf-8');
   });
 
   beforeEach(() => {
@@ -110,9 +102,8 @@ describe('CheerioHtmlParser — coupon code extraction regression (F06)', () => 
           </body>
         </html>
       `;
-      // Parse HTML and access private method via index signature
       const $ = cheerio.load(minimalHtml);
-      const result = (parser as unknown as Record<string, (arg: cheerio.CheerioAPI) => string | null>).extractCouponCode($);
+      const result = new CouponCodeParser().extractCouponCode($);
       expect(result).toBe('GEEK15');
     });
   });

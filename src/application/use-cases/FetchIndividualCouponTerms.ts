@@ -1,5 +1,5 @@
-import { AMAZON_BASE_URL } from '../../infrastructure/http/amazonConstants';
-import { buildGetHeaders } from '../../infrastructure/http/buildHeaders';
+import { AMAZON_BASE_URL } from '../http/amazonConstants';
+import { buildGetHeaders } from '../http/buildHeaders';
 import { HttpClient } from '../ports/HttpClient';
 import { HtmlParser } from '../ports/HtmlParser';
 import { Logger } from '../ports/Logger';
