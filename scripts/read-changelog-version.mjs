@@ -143,10 +143,16 @@ function parseCliArgs() {
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === '--existing-tag-sha' && i + 1 < args.length) {
+    if (
+      (arg === '--existing-tag-sha' || arg === '--head-sha') &&
+      (i + 1 >= args.length || args[i + 1].startsWith('--'))
+    ) {
+      throw new Error(`Valor ausente para a flag ${arg}. Passe o valor (use '' para vazio).`);
+    }
+    if (arg === '--existing-tag-sha') {
       config.existingTagSha = args[++i] || null;
       hasExistingTagSha = true;
-    } else if (arg === '--head-sha' && i + 1 < args.length) {
+    } else if (arg === '--head-sha') {
       config.headSha = args[++i];
       hasHeadSha = true;
     } else if (!arg.startsWith('--')) {

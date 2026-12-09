@@ -604,6 +604,42 @@ describe('parseChangelogVersion', () => {
       });
     });
 
+    test('--head-sha como ultimo argumento sem valor exit 1 citando a flag', () => {
+      withChangelog('## [2.0.0]\n', (path) => {
+        const cli = runCli([path, '--existing-tag-sha', 'abc', '--head-sha']);
+        assert.strictEqual(cli.status, 1);
+        assert.strictEqual(cli.stdout, '');
+        assert.match(cli.stderr, /--head-sha/);
+      });
+    });
+
+    test('--existing-tag-sha como ultimo argumento sem valor exit 1 citando a flag', () => {
+      withChangelog('## [2.0.0]\n', (path) => {
+        const cli = runCli([path, '--head-sha', 'abc', '--existing-tag-sha']);
+        assert.strictEqual(cli.status, 1);
+        assert.strictEqual(cli.stdout, '');
+        assert.match(cli.stderr, /--existing-tag-sha/);
+      });
+    });
+
+    test('--head-sha seguido de outra flag exit 1 sem consumir a flag como valor', () => {
+      withChangelog('## [2.0.0]\n', (path) => {
+        const cli = runCli([path, '--head-sha', '--existing-tag-sha', 'abc']);
+        assert.strictEqual(cli.status, 1);
+        assert.strictEqual(cli.stdout, '');
+        assert.match(cli.stderr, /--head-sha/);
+      });
+    });
+
+    test('--existing-tag-sha vazio explicito com --head-sha continua dando action=create', () => {
+      withChangelog('## [2.0.0]\n', (path) => {
+        const cli = runCli([path, '--existing-tag-sha', '', '--head-sha', 'abc']);
+        assert.strictEqual(cli.status, 0);
+        assert.match(cli.stdout, /version=2\.0\.0/);
+        assert.match(cli.stdout, /action=create/);
+      });
+    });
+
     // C2463: versao nao-semver no heading e recusada antes de emitir saida
     test('C2463: versao nao-semver no heading e recusada antes de emitir saida', () => {
       const parsed = parseChangelogVersion('## [abc; rm -rf]\n');

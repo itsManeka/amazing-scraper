@@ -128,6 +128,11 @@ test('C2465 publish keeps environment, id-token and provenance publish; should_p
   assert.match(jobs.check, /version: \$\{\{ steps\.changelog\.outputs\.version \}\}/);
 });
 
+test('publish job serializes runs with concurrency group npm-publish and never cancels in progress', () => {
+  const publish = parseJobs(readWorkflow()).publish;
+  assert.match(publish, /^ {4}concurrency:\s*\n {6}group: npm-publish\s*\n {6}cancel-in-progress: false\s*$/m);
+});
+
 test('C2466 check job compares package.json version with the CHANGELOG version and fails citing both', () => {
   const jobs = parseJobs(readWorkflow());
   const steps = parseSteps(jobs.check);
