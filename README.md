@@ -2,7 +2,6 @@
 
 [![npm version](https://badge.fury.io/js/amazing-scraper.svg)](https://badge.fury.io/js/amazing-scraper)
 [![CI](https://github.com/itsManeka/amazing-scraper/workflows/CI/badge.svg)](https://github.com/itsManeka/amazing-scraper/actions)
-[![codecov](https://codecov.io/github/itsManeka/amazing-scraper/graph/badge.svg?token=02QHN94WKP)](https://codecov.io/github/itsManeka/amazing-scraper)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow.svg)](https://conventionalcommits.org)
 
