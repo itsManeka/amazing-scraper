@@ -84,6 +84,14 @@ test('C2540 no checkout step sets ref/repository or references the PR head', () 
   }
 });
 
+test('checkout does not persist the token (persist-credentials: false)', () => {
+  const checkouts = steps(readLines()).filter((s) => (usesOf(s) ?? '').startsWith('actions/checkout@'));
+  assert.ok(checkouts.length >= 1, 'passo actions/checkout ausente');
+  for (const step of checkouts) {
+    assert.match(step.join('\n'), /^\s*persist-credentials:\s*false\s*$/m, 'checkout sem persist-credentials: false');
+  }
+});
+
 test('C2541 no step installs dependencies (npm/npx/yarn/pnpm/bun)', () => {
   const all = steps(readLines());
   assert.ok(all.length >= 3, 'passos ausentes');
