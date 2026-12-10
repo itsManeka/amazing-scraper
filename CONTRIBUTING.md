@@ -32,7 +32,8 @@ After `npm install`, [Husky](https://typicode.github.io/husky/) automatically se
    ```
 6. Commit using [Conventional Commits](#commit-convention)
 7. Push: `git push origin feature/my-feature`
-8. Open a Pull Request against `main`
+8. Open a Pull Request against `dev` (pull requests to `main` are only accepted from `dev` or `hotfix/*` branches of this
+   repository; the `pr-source-guard` check rejects any other source)
 
 ## Commit Convention
 
@@ -110,6 +111,8 @@ npm run test:watch    # watch mode
 ## CI/CD
 
 - **CI** runs automatically on every PR: lint, tests (Node 22 + 24), build, typecheck, security audit
+- **Dependencies:** Dependabot opens weekly grouped PRs against `dev` for minor and patch npm updates; majors are
+  updated by hand
 - **Releases** are manual and happen on merge to `main`. The release PR must bump `version` in `package.json` and add a
   new entry to `CHANGELOG.md` (`## [x.y.z] - YYYY-MM-DD`, [Keep a Changelog](https://keepachangelog.com/) format, placed
   above the older entries), both in the same PR
