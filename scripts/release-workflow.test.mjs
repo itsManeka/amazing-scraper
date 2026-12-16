@@ -165,6 +165,37 @@ test('C2467 tag sha comes from ls-remote with peeled ref and lightweight fallbac
   assert.match(tagStep, /git tag -a "\$TAG" -m /);
 });
 
+const CI_WORKFLOW = join(here, '..', '.github', 'workflows', 'ci.yml');
+const readCi = () => readFileSync(CI_WORKFLOW, 'utf8');
+
+test('C3207 ci.yml triggers: no wildcard branches, push only on dev, pull_request on dev and main', () => {
+  const top = topLevel(readCi());
+  assert.doesNotMatch(top, /branches:\s*\[\s*'\*\*'\s*\]/);
+  assert.doesNotMatch(top, /'\*\*'/);
+  assert.match(top, /^ {2}pull_request:\n {4}branches: \[dev, main\]$/m);
+  assert.match(top, /^ {2}push:\n {4}branches: \[dev\]$/m);
+  assert.match(top, /^ {2}workflow_call:/m);
+});
+
+test('C3208 release check needs ci, ci job calls ci.yml, publish keeps environment npm-publish and id-token write', () => {
+  const jobs = parseJobs(readWorkflow());
+  assert.ok(jobs.ci, 'job ci ausente');
+  assert.match(jobs.ci, /^ {4}uses: \.\/\.github\/workflows\/ci\.yml\s*$/m);
+  assert.ok(jobs.check.split('\n').includes('    needs: ci'), 'needs: ci ausente no job check');
+  assert.ok(jobs.publish.split('\n').includes('    environment: npm-publish'), 'environment npm-publish ausente');
+  assert.match(jobs.publish, /^ {6}id-token: write\b/m);
+});
+
+test('C3209 check and publish keep the checkout credential; ci.yml checkouts drop it', () => {
+  const jobs = parseJobs(readWorkflow());
+  assert.doesNotMatch(jobs.check, /persist-credentials/);
+  assert.doesNotMatch(jobs.publish, /persist-credentials/);
+  const ciJobs = parseJobs(readCi());
+  for (const [name, body] of Object.entries(ciJobs)) {
+    assert.match(body, /^ {10}persist-credentials: false\s*$/m, `job ${name} do ci.yml sem persist-credentials: false`);
+  }
+});
+
 test('release notes reach GITHUB_OUTPUT with a random delimiter, never a fixed one', () => {
   const notes = parseSteps(parseJobs(readWorkflow()).check)['Extract release notes from CHANGELOG'];
   assert.ok(notes, 'passo Extract release notes from CHANGELOG ausente no job check');
