@@ -26,6 +26,7 @@ Logs pela porta `Logger`, nunca `console.*` fora do adapter de console.
 - Versao vem do `## [x.y.z]` do `CHANGELOG.md` (Keep a Changelog; `## [Unreleased]` no topo e ignorado). O
   `package.json.version` deve igualar essa versao. Tag `v<versao>` no mesmo commit = skip; em outro commit = falha.
 - Branch de trabalho nasce de `dev`; o release e o PR `dev` -> `main`, que publica ao entrar na `main`.
+- PR para `main` so de `dev` ou `hotfix/*` do mesmo repo: o check `pr-source-guard` (`pull_request_target`, script da base) reprova o resto.
 - Publicacao no npm por Trusted Publishing (OIDC), sem token, no environment `npm-publish`. A decisao de publicar sai
   do CHANGELOG e da tag `v<versao>`, nao do npm.
 - Recuperacao: se o publish passou e a tag/Release falhou, o re-run falha no publish (versao ja existe no npm). Crie

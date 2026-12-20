@@ -18,10 +18,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: actions-updates
+  cancel-in-progress: false
+
 jobs:
   actions-updates:
     name: Check GitHub Actions updates
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
@@ -34,7 +39,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
-          node-version: '22'
+          node-version-file: '.nvmrc'
 
       - name: Check action updates
         env:
