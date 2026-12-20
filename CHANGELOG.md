@@ -6,6 +6,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-20
+
+### Changed
+
+- CI and repository maintenance only; the published code is the same as 2.0.1. The release workflow now runs the full CI before publishing.
+
 ## [2.0.1] - 2026-12-09
 
 ### Security
