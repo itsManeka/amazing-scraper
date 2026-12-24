@@ -5,6 +5,8 @@
 # protegido; nao e base nem head de PR aberto; o SHA mergeado esta 0 commits a frente da base (squash e rebase
 # preservam o branch); e o branch ainda aponta para o SHA mergeado (github.event.pull_request.head.sha). O ultimo
 # criterio e condicao do proprio delete (updateRefs com beforeOid): push no meio do caminho nao se perde.
+# Limite: PR aberto com este branch entre a checagem e o delete e fechado pelo GitHub (nao ha trava para isso).
+# Recuperacao: "Restore branch" no PR mergeado e reabrir o outro PR.
 #
 # Gatilho pull_request (nunca pull_request_target) e nenhum codigo do PR e baixado ou executado.
 # Dado do PR entra so via env (nunca interpolado em run:).
@@ -81,7 +83,11 @@ jobs:
           [ "$as_head" = "0" ] || keep "branch is the head of another open PR."
 
           # heads/ explicito: tag com o mesmo nome da base nao pode ser avaliada no lugar dela
-          ahead_by="$(gh api "repos/$REPO/compare/heads/${base_path}...${HEAD_SHA}" --jq '.ahead_by')"
+          if ! ahead_by="$(gh api "repos/$REPO/compare/heads/${base_path}...${HEAD_SHA}" --jq '.ahead_by' 2>compare.err)"; then
+            if grep -q 'HTTP 404' compare.err; then keep "base branch not found."; fi
+            cat compare.err >&2
+            exit 1
+          fi
           [ "$ahead_by" = "0" ] || keep "merged commit is not contained in the base (squash or rebase)."
 
           # updateRefs com beforeOid: o GitHub so apaga se o branch ainda esta no SHA mergeado
