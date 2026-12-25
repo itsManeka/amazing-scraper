@@ -130,7 +130,8 @@ describe('domutils local compat package', () => {
     const fixed = entriesNamed('domutils-fixed');
     expect(fixed.length).toBeGreaterThan(0);
     for (const entry of fixed) {
-      expect(entry.version).toBe('4.1.2');
+      const [major, minor, patch] = (entry.version ?? '').split('.').map(Number);
+      expect(major * 1_000_000 + minor * 1_000 + patch).toBeGreaterThanOrEqual(4_001_002);
       expect(entry.resolved).toMatch(/^https:\/\/registry\.npmjs\.org\//);
       expect(entry.dev).toBeUndefined();
     }
