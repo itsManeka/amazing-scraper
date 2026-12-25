@@ -38,7 +38,7 @@ Logs pela porta `Logger`, nunca `console.*` fora do adapter de console.
 
 ## Comandos
 
-Node 22+ (`.nvmrc`). Lint com ESLint 9 em flat config (`eslint.config.mjs`).
+Node 22.12+ (`.nvmrc`). Lint com ESLint 9 em flat config (`eslint.config.mjs`).
 
 ```bash
 npm test               # Jest
