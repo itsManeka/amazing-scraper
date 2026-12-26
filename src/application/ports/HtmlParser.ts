@@ -29,6 +29,9 @@ export interface HtmlParser {
    * text holds the human-readable rules. The returned text is normalised
    * (non-breaking spaces replaced and trimmed). Returns `null` when the
    * selector is absent or yields only empty text.
+   *
+   * The returned value is plain text, not HTML: entities are decoded, it can contain literal `<` and `>`,
+   * and it is not safe to insert as HTML. Consumers that render it must escape it.
    */
   extractIndividualCouponTerms(html: string): string | null;
 

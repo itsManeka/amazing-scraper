@@ -1,8 +1,9 @@
 import * as cheerio from 'cheerio';
 import { CouponTermsParser } from '../../src/infrastructure/parsers/CouponTermsParser';
 
+// "</" is escaped as "<\/" so a "</script>" inside the content does not close the outer <script>.
 const renderTnCScript = (content: string): string =>
-  `<script>tncComponent.renderTnC({"tncSectionContentMap":{"TNC_CONTENT":${JSON.stringify(content)}}});</script>`;
+  `<script>tncComponent.renderTnC({"tncSectionContentMap":{"TNC_CONTENT":${JSON.stringify(content).replace(/<\//g, '<\\/')}}});</script>`;
 
 describe('CouponTermsParser', () => {
   let parser: CouponTermsParser;
@@ -78,6 +79,43 @@ describe('CouponTermsParser', () => {
       const $ = cheerio.load('<script>tncComponent.renderTnC({nao json});</script>');
 
       expect(parser.extractTermsFromRenderTnCScript($)).toBeNull();
+    });
+
+    const termsOf = (content: string): string | null => {
+      const $ = cheerio.load(`<html><body>${renderTnCScript(content)}</body></html>`);
+      return parser.extractTermsFromRenderTnCScript($);
+    };
+
+    it('remove a tag com atributo sem deixar resto no texto', () => {
+      expect(termsOf('Regra 1 <img src=x onerror=alert(1) ')).toBe('Regra 1');
+    });
+
+    it('devolve null quando a unica coisa e uma tag sem fechamento', () => {
+      expect(termsOf('<img src=x onerror=alert(1) ')).toBeNull();
+    });
+
+    it('decodifica entidade escapada em texto puro', () => {
+      expect(termsOf('&lt;script&gt;')).toBe('<script>');
+    });
+
+    it('mantem "<" literal quando o HTML parseia como tag com texto', () => {
+      expect(termsOf('<<b>img src=x onerror=alert(1)>')).toBe('<img src=x onerror=alert(1)>');
+    });
+
+    it('descarta comentario que contem ">"', () => {
+      expect(termsOf('<!-- > --> t')).toBe('t');
+    });
+
+    it('descarta conteudo de script e style embutidos', () => {
+      expect(termsOf('a<script>alert(1)</script>b<style>p{}</style>')).toBe('ab');
+    });
+
+    it('preserva "<" e ">" de texto que nao e tag', () => {
+      expect(termsOf('valor < 100 e > 50')).toBe('valor < 100 e > 50');
+    });
+
+    it('decodifica entidades nomeadas e converte nbsp em espaco', () => {
+      expect(termsOf('Tom &amp; Jerry&nbsp;x')).toBe('Tom & Jerry x');
     });
   });
 

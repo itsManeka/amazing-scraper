@@ -32,6 +32,9 @@ export class CouponTermsParser {
    *    invokes `tncComponent.renderTnC({"tncSectionContentMap":{"TNC_CONTENT": "..."}})`.
    *
    * Returns null when neither shape yields text.
+   *
+   * The result is plain text, not HTML: entities are decoded, it can contain literal `<` and `>`,
+   * and it is not safe HTML. Callers that render it must escape it.
    */
   extractIndividualCouponTerms(html: string): string | null {
     const $ = cheerio.load(html);
@@ -112,9 +115,11 @@ export class CouponTermsParser {
       const raw = (contentMap as Record<string, unknown>).TNC_CONTENT;
       if (typeof raw !== 'string' || raw.length === 0) continue;
 
-      // Strip residual HTML tags (Amazon occasionally embeds <br>, <span>, etc.)
-      const stripped = raw.replace(/<[^>]+>/g, '');
-      const normalised = normalizeText(stripped);
+      // Amazon occasionally embeds markup (<br>, <span>, etc.) in the terms: parse it as HTML and keep only
+      // the text, so attributes and comments never leak into the result and entities are decoded.
+      const termsDom = cheerio.load(raw, null, false);
+      termsDom('script, style').remove();
+      const normalised = normalizeText(termsDom.root().text());
       if (normalised.length > 0) {
         return normalised;
       }

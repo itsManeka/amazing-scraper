@@ -330,8 +330,8 @@ describe('parsers HTML baseline (parse5 upgrade)', () => {
       '<span id="promo_tnc_content_SYNTH_a"></span>' +
       `<script>tncComponent.renderTnC({"tncSectionContentMap":{"TNC_CONTENT":${JSON.stringify(content)}}});</script>`;
 
-    // The tag stripper stops at the first ">", so the attribute tail stays: recorded as is.
-    expect(terms.extractIndividualCouponTerms(html)).toEqual("Regra 1 b'>valida ate 1 de maio de 2026");
+    // The HTML parser reads the <span> as a tag, so its attribute (with ">") is dropped and only the text stays.
+    expect(terms.extractIndividualCouponTerms(html)).toEqual('Regra 1 valida ate 1 de maio de 2026');
   });
 
   it('C4231: cada fixture mantem o retorno dos quatro metodos que leem .html()', () => {

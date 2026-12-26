@@ -6,6 +6,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+### Fixed
+
+- Individual coupon terms no longer leave fragments of HTML markup in the text. Markup is parsed as HTML and only the text is kept: attributes and comments are dropped, entities are decoded, and `<script>`/`<style>` content is removed. The returned text is plain text, so anyone who renders it must escape it.
+
 ## [2.0.2] - 2026-12-20
 
 ### Changed
