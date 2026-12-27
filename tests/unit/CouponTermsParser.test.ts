@@ -117,6 +117,41 @@ describe('CouponTermsParser', () => {
     it('decodifica entidades nomeadas e converte nbsp em espaco', () => {
       expect(termsOf('Tom &amp; Jerry&nbsp;x')).toBe('Tom & Jerry x');
     });
+
+    it('mantem "<" seguido de letra quando o nome da tag nao termina em espaco, "/" ou ">"', () => {
+      const text = termsOf('Compras <R$50 ate 1 de maio de 2026');
+
+      expect(text).toBe('Compras <R$50 ate 1 de maio de 2026');
+      expect(parser.extractIndividualCouponExpiration(text ?? '')).toBe('01/05/2026');
+    });
+
+    it('mantem "<R$ 50" como texto e preserva a data que vem depois', () => {
+      expect(termsOf('limite <R$ 50. Valido ate 1 de maio de 2026')).toBe('limite <R$ 50. Valido ate 1 de maio de 2026');
+    });
+
+    it('descarta tag malformada com ">" antes do proximo "<" ou do fim do texto', () => {
+      expect(termsOf('a<br_>b')).toBe('ab');
+      expect(termsOf('a<p.x>b')).toBe('ab');
+      expect(termsOf('a<span<b>c')).toBe('ac');
+    });
+
+    it('nao regressao: "<R$50" seguido de tag e mantido como texto', () => {
+      expect(termsOf('Compras <R$50<br>ate 1 de maio de 2026')).toBe('Compras <R$50ate 1 de maio de 2026');
+    });
+
+    it('descarta o conteudo de noscript, iframe e template sem deixar marcacao', () => {
+      expect(
+        termsOf('x<noscript><b>n</b></noscript>y<iframe><b>i</b></iframe>z<template><b>t</b></template>w'),
+      ).toBe('xyzw');
+    });
+
+    it('descarta o conteudo de noembed e noframes sem deixar marcacao', () => {
+      expect(termsOf('x<noembed><b>a</b></noembed>y<noframes><b>b</b></noframes>z')).toBe('xyz');
+    });
+
+    it('nao regressao: br com ou sem barra vira texto colado, sem marcacao', () => {
+      expect(termsOf('Regra 1<br/>Regra 2<BR />Regra 3')).toBe('Regra 1Regra 2Regra 3');
+    });
   });
 
   describe('extractIndividualCouponTerms', () => {

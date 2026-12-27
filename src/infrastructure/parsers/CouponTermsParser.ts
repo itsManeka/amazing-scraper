@@ -1,6 +1,14 @@
 import * as cheerio from 'cheerio';
 import { normalizeText } from './normalizeText';
 
+/**
+ * A `<` followed by a letter-led name ending in a character that is not space, `/` or `>` is text (e.g. `<R$50`),
+ * unless a `>` comes before the next `<` or the end of the text: then it is a malformed tag (`<br_>`, `<p.x>`) that
+ * the parser must remove. Escaped before parsing, so `limite <R$ 50` does not cut the rest of the terms.
+ * Measured linear on repeated `<a`, `<a:`, `<a<`, `<a$` and `<a$>` input.
+ */
+const NON_TAG_LT = /<(?=[a-z][a-z0-9:-]*[^a-z0-9:\-\s/>][^<>]*(?:<|$))/gi;
+
 const MONTH_MAP: Record<string, string> = {
   janeiro: '01',
   fevereiro: '02',
@@ -117,8 +125,8 @@ export class CouponTermsParser {
 
       // Amazon occasionally embeds markup (<br>, <span>, etc.) in the terms: parse it as HTML and keep only
       // the text, so attributes and comments never leak into the result and entities are decoded.
-      const termsDom = cheerio.load(raw, null, false);
-      termsDom('script, style').remove();
+      const termsDom = cheerio.load(raw.replace(NON_TAG_LT, '&lt;'), null, false);
+      termsDom('script, style, noscript, iframe, noembed, noframes, template').remove();
       const normalised = normalizeText(termsDom.root().text());
       if (normalised.length > 0) {
         return normalised;
