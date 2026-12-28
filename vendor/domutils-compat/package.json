@@ -1,0 +1,11 @@
+{
+  "name": "domutils",
+  "version": "4.1.2",
+  "description": "domutils 4 plus the domhandler helpers that cheerio 1.2.0 still imports from domutils 3",
+  "private": true,
+  "main": "index.js",
+  "dependencies": {
+    "domhandler": "^5.0.3",
+    "domutils-fixed": "npm:domutils@^4.1.2"
+  }
+}

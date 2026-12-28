@@ -1,6 +1,14 @@
 import * as cheerio from 'cheerio';
 import { normalizeText } from './normalizeText';
 
+/**
+ * A `<` followed by a letter-led name ending in a character that is not space, `/` or `>` is text (e.g. `<R$50`),
+ * unless a `>` comes before the next `<` or the end of the text: then it is a malformed tag (`<br_>`, `<p.x>`) that
+ * the parser must remove. Escaped before parsing, so `limite <R$ 50` does not cut the rest of the terms.
+ * Measured linear on repeated `<a`, `<a:`, `<a<`, `<a$` and `<a$>` input.
+ */
+const NON_TAG_LT = /<(?=[a-z][a-z0-9:-]*[^a-z0-9:\-\s/>][^<>]*(?:<|$))/gi;
+
 const MONTH_MAP: Record<string, string> = {
   janeiro: '01',
   fevereiro: '02',
@@ -32,6 +40,9 @@ export class CouponTermsParser {
    *    invokes `tncComponent.renderTnC({"tncSectionContentMap":{"TNC_CONTENT": "..."}})`.
    *
    * Returns null when neither shape yields text.
+   *
+   * The result is plain text, not HTML: entities are decoded, it can contain literal `<` and `>`,
+   * and it is not safe HTML. Callers that render it must escape it.
    */
   extractIndividualCouponTerms(html: string): string | null {
     const $ = cheerio.load(html);
@@ -112,9 +123,11 @@ export class CouponTermsParser {
       const raw = (contentMap as Record<string, unknown>).TNC_CONTENT;
       if (typeof raw !== 'string' || raw.length === 0) continue;
 
-      // Strip residual HTML tags (Amazon occasionally embeds <br>, <span>, etc.)
-      const stripped = raw.replace(/<[^>]+>/g, '');
-      const normalised = normalizeText(stripped);
+      // Amazon occasionally embeds markup (<br>, <span>, etc.) in the terms: parse it as HTML and keep only
+      // the text, so attributes and comments never leak into the result and entities are decoded.
+      const termsDom = cheerio.load(raw.replace(NON_TAG_LT, '&lt;'), null, false);
+      termsDom('script, style, noscript, iframe, noembed, noframes, template').remove();
+      const normalised = normalizeText(termsDom.root().text());
       if (normalised.length > 0) {
         return normalised;
       }
