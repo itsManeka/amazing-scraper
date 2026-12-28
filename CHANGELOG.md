@@ -6,6 +6,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-12-28
+
 ### Fixed
 
 - Individual coupon terms read from the `renderTnC` script no longer leave fragments of HTML markup in the text. The markup is parsed as HTML and only the text is kept: attributes and comments are dropped, entities are decoded, and the content of `script`, `style`, `noscript`, `iframe`, `noembed`, `noframes` and `template` is removed. A `<` that does not open a tag (such as `<R$50`) stays as text. The returned text is plain text, so anyone who renders it must escape it.
