@@ -114,6 +114,9 @@ export interface AmazonCouponScraper {
    * `www.amazon.com.br` to mitigate SSRF. Returns `null` on network
    * failure, non-200 response, foreign-host URL, or when the terms
    * selector is absent.
+   *
+   * The returned value is plain text, not HTML: entities are decoded, it can contain literal `<` and `>`,
+   * and it is not safe to insert as HTML. Consumers that render it must escape it.
    */
   fetchIndividualCouponTerms(termsUrl: string): Promise<string | null>;
   /**

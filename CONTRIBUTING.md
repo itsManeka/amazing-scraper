@@ -4,7 +4,7 @@ Thank you for your interest in contributing! This guide will help you get starte
 
 ## Prerequisites
 
-- Node.js >= 22.0.0
+- Node.js >= 22.12.0
 - npm >= 10
 
 ## Setup

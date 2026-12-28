@@ -175,6 +175,12 @@ const next = await scraper.fetchPreSales({ stopAtAsin: lastSeen });
 console.log(`${next.asins.length} new pre-sale ASINs found`);
 ```
 
+### `scraper.fetchIndividualCouponTerms(termsUrl: string)`
+
+Fetches the terms text of an individual coupon from the `IndividualCouponInfo.termsUrl` popover endpoint. Returns `null` on network failure, non-200 response, foreign-host URL, or when no terms are found.
+
+The returned value is plain text, not HTML: entities are decoded and it can contain literal `<` and `>`. Anyone who renders it must escape it.
+
 ### `scraper.extractApplicableCouponProducts(couponInfo: IndividualCouponInfo, sourceAsin: string)`
 
 Extracts the list of participating ASINs for an "applicable" coupon — a generic percentage-off coupon that applies automatically at checkout (no code required), detected when `IndividualCouponInfo.isApplicable` is `true`.

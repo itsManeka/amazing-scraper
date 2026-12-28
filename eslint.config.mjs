@@ -23,6 +23,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ['*.config.js'],
+    languageOptions: {
+      sourceType: 'commonjs',
+    },
+  },
+  {
     files: ['tests/**/*.ts'],
     rules: {
       '@typescript-eslint/explicit-function-return-type': 'off',
